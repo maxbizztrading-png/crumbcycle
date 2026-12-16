@@ -20,10 +20,13 @@ export const isProven = (id: string, runs: Run[]) => {
   return done.length > 0 && done[done.length - 1].passed === true;
 };
 
+/** Most crumb a route can take in one day once it is proven: recipe limits for own products, demand for sales. */
+export const fullKg = (p: Pathway, s: Settings) => p.id === "same-rusk" ? s.ruskFlourKg * s.ruskPct / 100
+  : p.id === "biscuit" ? s.biscuitFlourKg * s.biscuitPct / 100
+  : s.demand[p.id] ?? p.demandKg ?? 0;
+
 export function capacity(p: Pathway, s: Settings, runs: Run[]): { kg: number; trial: boolean } {
-  const full = p.id === "same-rusk" ? s.ruskFlourKg * s.ruskPct / 100
-    : p.id === "biscuit" ? s.biscuitFlourKg * s.biscuitPct / 100
-    : s.demand[p.id] ?? p.demandKg ?? 0;
+  const full = fullKg(p, s);
   const reserved = runs.filter(r => r.pathwayId === p.id && r.status === "planned").reduce((a, r) => a + r.plannedKg, 0);
   const trial = p.needsTrial && !isProven(p.id, runs);
   return { kg: Math.max(0, (trial ? Math.min(full, p.trialKg) : full) - reserved), trial };

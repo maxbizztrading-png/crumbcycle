@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "eval": "vite-node eval/run.ts",
-    "eval:ai": "vite-node eval/ai.ts"
+    "eval:ai": "vite-node eval/ai.ts",
+    "eval:forecast": "vite-node eval/forecast.ts"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",

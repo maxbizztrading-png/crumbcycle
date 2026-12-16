@@ -4,3 +4,8 @@ dist-single
 .env
 .env.local
 .vercel
+
+# Business data and results built from it. Publish only with the owner's approval.
+eval/private/
+data/
+*.private.csv

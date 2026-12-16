@@ -10,8 +10,9 @@ import { LotPage } from "./ui/Lot.js";
 import { JobPage } from "./ui/Job.js";
 import { Records } from "./ui/Records.js";
 import { Method } from "./ui/Method.js";
+import { History } from "./ui/History.js";
 
-const NAV = [["today", "Today"], ["record", "Record"], ["plan", "Plan"], ["records", "Records"], ["method", "My bakery"]] as const;
+const NAV = [["today", "Today"], ["record", "Record"], ["plan", "Plan"], ["records", "Records"], ["history", "History"], ["method", "My bakery"]] as const;
 const read = () => { const [a, b] = location.hash.replace(/^#\/?/, "").split("/"); return { page: a || "today", id: b ? decodeURIComponent(b) : "" }; };
 
 function App() {
@@ -27,7 +28,7 @@ function App() {
       {store.lots.some(l => l.sample) && <div className="sample noprint">These are invented sample records. <button className="link" onClick={store.startFresh}>Start with my own bakery</button></div>}
       {!store.storageOk && <div className="msg bad" role="alert">This browser is not saving records. Download the CSV before you close the page.</div>}
       {at.page === "record" ? <Record store={store} /> : at.page === "plan" ? <PlanPage store={store} /> : at.page === "lot" ? <LotPage key={at.id} store={store} id={at.id} />
-        : at.page === "job" ? <JobPage key={at.id} store={store} id={at.id} /> : at.page === "records" ? <Records store={store} /> : at.page === "method" ? <Method store={store} /> : <Today store={store} />}
+        : at.page === "job" ? <JobPage key={at.id} store={store} id={at.id} /> : at.page === "records" ? <Records store={store} /> : at.page === "method" ? <Method store={store} /> : at.page === "history" ? <History store={store} /> : <Today store={store} />}
     </main></div>;
 }
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
