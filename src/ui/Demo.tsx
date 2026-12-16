@@ -32,15 +32,15 @@ interface Step { title: string; text: string; go: (s: Store, d: State) => string
 const jobOf = (s: Store, d: State) => d.job && s.runs.some(r => r.id === d.job) ? d.job : s.runs.find(r => r.status === "planned")?.id;
 export const STEPS: Step[] = [
   { title: "Waste intake", go: () => "#/record", focus: "note",
-    text: "Press “Use the example”, then “Fill in from note”. A Roman Urdu note becomes weight, type, age and condition. Offline keyword rules, no AI, no account. No need to save." },
+    text: "Press “Use the example”, then “Fill in from note”. A plain note becomes weight, type, age and condition. Notes in Roman Urdu work too. Offline keyword rules, no AI, no account. No need to save." },
   { title: "Safety gate", go: () => "#/lot/S-105",
     text: "This lot was marked mouldy and damp, so only compost stays open. Open “routes ruled out” to see each reason. Rules can only close routes, and AI can add a warning but never clear one." },
   { title: "Optimised allocation", go: () => "#/plan", focus: "plan",
     text: "A linear program splits the waiting crumbs across safe routes, within time, demand and recipe limits. New routes start as small trials. Try the time slider and the goal." },
   { title: "Compared with feed", go: () => "#/plan", focus: "vs-feed",
     text: "Bakeries often already sell crumbs as animal feed. This box shows what the plan adds over that feed price, not over the bin. Then press “Accept this plan” to make the jobs." },
-  { title: "Urdu worker card", go: (s, d) => { const j = jobOf(s, d); return j ? `#/job/${j}` : "#/plan"; }, focus: "card",
-    text: "Switch the language to اردو. The worker sees the exact weight, the allergens and numbered steps in Urdu. It prints on one page." },
+  { title: "Worker job card", go: (s, d) => { const j = jobOf(s, d); return j ? `#/job/${j}` : "#/plan"; }, focus: "card",
+    text: "The worker sees the exact weight, the allergens and numbered steps in English. For workers who read Urdu, choose Urdu under Language. It prints on one page." },
   { title: "Weighed completion", go: (s, d) => { const j = jobOf(s, d); return j ? `#/job/${j}` : "#/plan"; }, focus: "weigh",
     text: "Enter the weight from the scale and any money received, choose “Good”, then press “Finish job”. Nothing counts until it is weighed." },
   { title: "Impact ledger", go: () => "#/today",
@@ -86,7 +86,7 @@ export function DemoCard({ store: s }: { store: Store }) {
   if (useDemo()) return null;
   return <section className="democard noprint" aria-labelledby="democard-h">
     <div><p className="crumbline">For judges · about 90 seconds</p><h2 id="democard-h">See CrumbCycle work, start to finish</h2>
-      <p>Simulated records load with one click. No account, no key and no private data. A guide walks you through intake, the safety gate, the plan, the Urdu worker card, weighing, the ledger and the history.</p></div>
+      <p>Simulated records load with one click. No account, no key and no private data. A guide walks you through intake, the safety gate, the plan, the worker job card, weighing, the ledger and the history.</p></div>
     <div className="line"><button className="btn" onClick={() => startDemo(s)}>Start the judge demo</button><a className="link" href="#/about">How it is built and tested</a></div>
   </section>;
 }

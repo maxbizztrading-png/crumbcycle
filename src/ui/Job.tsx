@@ -26,7 +26,7 @@ export function JobPage({ store: s, id }: { store: Store; id: string }) {
     <p className="crumbline"><a href="#/plan">Plan</a> / <a href={`#/lot/${lot.id}`}>{lot.id}</a> / {r.id}</p>
     <section className="card-sheet" id="card">
       <div className="line between"><h1>{kg(r.status === "done" ? r.actualKg! : r.plannedKg)}: {p.name}</h1><div className="line noprint">
-        <Choice label="Language" value={urdu ? "ur" : "en"} onChange={v => setUrdu(v === "ur")} options={[["en", "English"], ["ur", "اردو"]]} />{!__SINGLE__ && <button className="btn small quiet" onClick={() => window.print()}>Print</button>}</div></div>
+        <Choice label="Language" value={urdu ? "ur" : "en"} onChange={v => setUrdu(v === "ur")} options={[["en", "English"], ["ur", "Urdu"]]} />{!__SINGLE__ && <button className="btn small quiet" onClick={() => window.print()}>Print</button>}</div></div>
       <dl className="facts"><dt>Crumb lot</dt><dd>{lot.id}, {lot.product}, {TYPE[lot.type].toLowerCase()}, recorded {day(lot.createdAt)}</dd><dt>Allergens</dt><dd><b>{declaredAllergens(lot, p).join(", ") || "None recorded"}</b></dd><dt>Equipment</dt><dd>{p.equipment.join(", ")}</dd></dl>
       <ol className={urdu ? "steps ur" : "steps"} dir={urdu ? "rtl" : "ltr"} lang={urdu ? "ur" : "en"}>{(urdu ? p.stepsUr : p.steps).map(x => <li key={x}>{x}</li>)}</ol>
       <p><b>Safety:</b> {p.safety.join(" ")}</p>

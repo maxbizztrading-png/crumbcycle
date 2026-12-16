@@ -29,7 +29,7 @@ export function sampleData(now = new Date()): { lots: Lot[]; runs: Run[]; settin
     lot("S-104", 6, { kg: 7, product: "Milk bread", type: "unsold_bread", condition: "soft", ageDays: 1, cause: "unsold", flavour: "plain", allergens: ["wheat", "milk"], binnedKg: 0.8 }),
     lot("S-105", 4, { kg: 3.2, condition: "damp", cause: "handling", checks: clean({ mould: "yes" }), binnedKg: 0 }),
     lot("S-106", 2, { kg: 8.6, cause: "slicing", binnedKg: 0.6 }),
-    lot("S-107", 0, { kg: 10, note: "10 kilo elaichi rusk ka choora, sukha, aaj ka, saaf" })
+    lot("S-107", 0, { kg: 10, note: "10 kg cardamom rusk crumbs, dry, made today, clean" })
   ];
   const runs = [
     done("J-1", "S-101", "same-rusk", 12, 1.2, 1.2, { passed: false }),

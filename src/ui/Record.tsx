@@ -9,7 +9,7 @@ import { Status } from "./Today.js";
 import { newId, now, post, shrink, type Store } from "./store.js";
 import { demoActive } from "./Demo.js";
 
-const SAMPLE = "10 kilo elaichi rusk ka choora, sukha hai, aaj ka, slicer ke neeche se";
+const SAMPLE = "10 kg cardamom rusk crumbs, dry, made today, from under the slicer";
 
 export function Record({ store: s }: { store: Store }) {
   const last = [...s.lots].reverse().find(l => !l.sample);
