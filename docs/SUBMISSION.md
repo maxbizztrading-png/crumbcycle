@@ -26,4 +26,4 @@ The first planner was mathematically right and useless: it asked a small bakery 
 
 _A two-week weigh-in at a named bakery._ Local prices from real buyers. A fluent baker's review of the Urdu cards.
 
-**Links:** _live app_, _repository_, _video_
+**Links:** https://crumbcycle-omega.vercel.app, https://github.com/maxbizztrading-png/crumbcycle, _video_
