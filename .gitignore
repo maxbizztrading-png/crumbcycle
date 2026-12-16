@@ -9,3 +9,4 @@ dist-single
 eval/private/
 data/
 *.private.csv
+public/report.json

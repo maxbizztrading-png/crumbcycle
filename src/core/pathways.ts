@@ -124,9 +124,10 @@ export function fits(lot: Lot, p: Pathway, s: Settings): Fit {
     const f = gate.findings.find(x => x.closes.includes(p.destination))!;
     return { ok: false, reason: f.why };
   }
-  if (p.id === "biscuit") {
-    const extra = lot.allergens.filter(a => !s.biscuitAllergens.includes(a));
-    if (extra.length) return { ok: false, reason: `The crumbs contain ${extra.join(" and ")}, which your biscuit recipe does not declare.` };
+  const declared = p.id === "biscuit" ? s.biscuitAllergens : p.id === "same-rusk" ? s.ruskAllergens ?? [] : null;
+  if (declared) {
+    const extra = lot.allergens.filter(a => !declared.includes(a));
+    if (extra.length) return { ok: false, reason: `The crumbs contain ${extra.join(" and ")}, which your ${p.id === "biscuit" ? "biscuit" : "rusk"} recipe does not declare.` };
   }
   if (!p.types.includes(lot.type)) return { ok: false, reason: p.id === "same-rusk" ? "Only rusk goes back into rusk dough." : "This material does not suit this product." };
   if (p.id === "coating" && lot.flavour === "sweet") return { ok: false, reason: "Sweet crumb burns and tastes wrong on savoury food." };

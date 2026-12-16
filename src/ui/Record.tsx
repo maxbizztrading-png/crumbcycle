@@ -75,7 +75,7 @@ export function Record({ store: s }: { store: Store }) {
 
   return <form onSubmit={save} noValidate>
     <h1>Record crumbs</h1>
-    <section className="panel">
+    <section className="panel" id="note">
       <Field label="Say it in your own words" hint="English or Roman Urdu. You can skip this and fill in the form.">
         <textarea rows={2} maxLength={600} value={note} placeholder={SAMPLE} onChange={e => setNote(e.target.value)} /></Field>
       <div className="line">

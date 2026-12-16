@@ -18,7 +18,8 @@ export function readNote(note: string): Draft {
   const d: Draft = { hazards: [] };
   const q = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|kgs|kilo|kilos|kilogram|kilograms|g|gm|gms|gram|grams|maund|mann)(?![a-z])/);
   if (q) {
-    const n = Number(q[1].replace(",", "."));
+    // "1,000 g" is a thousand grams; "1,5 kg" is one and a half.
+    const n = Number(/^\d{1,3},\d{3}$/.test(q[1]) ? q[1].replace(",", "") : q[1].replace(",", "."));
     d.kg = /^g/.test(q[2]) ? n / 1000 : /^(maund|mann)/.test(q[2]) ? n * 40 : n;
   } else if (has(t, "adha kilo", "aadha kilo", "half kilo", "half a kilo")) d.kg = 0.5;
   else if (has(t, "dedh kilo", "derh kilo")) d.kg = 1.5;

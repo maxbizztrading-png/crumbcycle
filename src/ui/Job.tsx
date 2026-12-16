@@ -18,12 +18,13 @@ export function JobPage({ store: s, id }: { store: Store; id: string }) {
   const finish = (ev: React.FormEvent) => {
     ev.preventDefault(); setTried(true);
     if (e.w || e.m || e.ok) return;
-    s.saveRuns([{ ...r, status: "done", actualKg: Math.min(n, max), moneyIn: sale ? cash : undefined, passed: ok === "yes", worker: who.trim().slice(0, 40) || undefined, doneAt: now() }]);
+    const done = { ...r, status: "done" as const, actualKg: Math.min(n, max), moneyIn: sale ? cash : undefined, passed: ok === "yes", worker: who.trim().slice(0, 40) || undefined, doneAt: now(), money: undefined };
+    s.saveRuns([{ ...done, money: Math.round(actualMoney(done, lot, s.settings) * 100) / 100 }]);
   };
   const firstTime = p.needsTrial && !isProven(p.id, s.runs.filter(x => x.id !== r.id));
   return <>
     <p className="crumbline"><a href="#/plan">Plan</a> / <a href={`#/lot/${lot.id}`}>{lot.id}</a> / {r.id}</p>
-    <section className="card-sheet">
+    <section className="card-sheet" id="card">
       <div className="line between"><h1>{kg(r.status === "done" ? r.actualKg! : r.plannedKg)}: {p.name}</h1><div className="line noprint">
         <Choice label="Language" value={urdu ? "ur" : "en"} onChange={v => setUrdu(v === "ur")} options={[["en", "English"], ["ur", "اردو"]]} />{!__SINGLE__ && <button className="btn small quiet" onClick={() => window.print()}>Print</button>}</div></div>
       <dl className="facts"><dt>Crumb lot</dt><dd>{lot.id}, {lot.product}, {TYPE[lot.type].toLowerCase()}, recorded {day(lot.createdAt)}</dd><dt>Allergens</dt><dd><b>{declaredAllergens(lot, p).join(", ") || "None recorded"}</b></dd><dt>Equipment</dt><dd>{p.equipment.join(", ")}</dd></dl>
@@ -35,7 +36,7 @@ export function JobPage({ store: s, id }: { store: Store; id: string }) {
       <p>{kg(r.actualKg!)} on {day(r.doneAt!)}{r.worker ? `, by ${r.worker}` : ""}. {r.passed === false ? `Not counted as waste saved. Cost ${money(-actualMoney(r, lot, s.settings), c)}.` : `Gained ${money(actualMoney(r, lot, s.settings), c)} against binning it.`}</p><a className="btn small quiet" href="#/today">See the total</a></section>
     : r.status === "skipped" ? <section className="verdict v-hold"><h2>Skipped</h2><p>The crumbs went back to waiting.</p></section>
     : !safe.ok ? <section className="verdict v-bin"><h2>Stop this job</h2><p>{safe.reason}</p><button className="btn small" onClick={() => s.saveRuns([{ ...r, status: "skipped" }])}>Cancel the job</button></section>
-    : <form className="panel noprint" onSubmit={finish} noValidate><h2>Weigh it to finish</h2><p>Nothing is counted until you fill this in.</p>
+    : <form className="panel noprint" id="weigh" onSubmit={finish} noValidate><h2>Weigh it to finish</h2><p>Nothing is counted until you fill this in.</p>
       <div className="grid"><Field label="Crumbs really used, kg" error={tried ? e.w : ""}><input type="number" inputMode="decimal" step="any" min="0" value={w} onChange={x => setW(x.target.value)} /></Field>
         {sale && <Field label={`Money received, ${c}`} error={tried ? e.m : ""} hint="Only what was paid. Enter 0 if you gave it away."><input type="number" inputMode="decimal" min="0" value={m} onChange={x => setM(x.target.value)} /></Field>}
         <div className="field"><span>{firstTime ? "Was the trial good enough to repeat?" : "Was the result good?"}</span><Choice<"yes" | "no" | ""> label="Result" value={ok} onChange={setOk} options={[["yes", "Good"], ["no", "Failed, binned"]]} />{tried && e.ok && <em className="error">{e.ok}</em>}</div>

@@ -21,7 +21,7 @@ const t = totals(parsed.days), rec = reconcile(parsed.days);
 const f = (v: number, d = 2) => v.toFixed(d);
 const name = { totalCrumbsKg: "Total crumbs, kg a day", floorKg: "Floor waste, kg a day" };
 const out: string[] = [
-  "# Forecast experiment on owner-supplied records",
+  "# Crumb estimate test on owner-supplied records",
   "",
   "**Confidential.** Built from a bakery's own records. Do not publish without the owner's approval.",
   "",
@@ -32,28 +32,31 @@ const out: string[] = [
   "",
   "## Method",
   "",
-  "- Three ways to predict a day: the **historical average** of the training days (the baseline), the **average crumb rate × planned baking**, and a **rate that changes with humidity × planned baking** (least squares, two weights).",
+  "- Two baselines: the **historical average** of the training days, and a **production-adjusted baseline** (average crumb rate × the day's baking).",
+  "- **Advance forecast:** baking × a rate that depends on the humidity recorded the day before (least squares). Uses nothing measured on the day.",
+  "- **Conditional estimate:** the same, with the humidity measured on the day. A look back, not a forecast.",
   "- **Time split:** the first 70% of days train, the last 30% test. No test day is seen in training.",
   "- **Rolling origin:** from day 29 on, each day is predicted from all earlier days only.",
-  "- Skill = 1 − MAE ÷ baseline MAE. Above 0 means better than the historical average.",
-  "- Assumes planned baking and the day's humidity (from a weather forecast) are known the day before.",
+  "- Skill = 1 − MAE ÷ baseline MAE, against each baseline, with a 95% moving-block bootstrap range (blocks of 5 days, 2,000 draws).",
+  "- Assumes the day's baking is known the evening before. Associations only: nothing here shows cause.",
   ""
 ];
 for (const r of experiment(parsed.days)) {
   out.push(`## ${name[r.target]}`, "");
   if (r.holdout) {
     out.push(`Time split. Train ${r.holdout.train.from} to ${r.holdout.train.to} (${r.holdout.train.days} days); test ${r.holdout.test.from} to ${r.holdout.test.to} (${r.holdout.test.days} days).`, "",
-      "| Method | MAE kg | RMSE kg | Bias kg | Skill vs average |", "|---|---|---|---|---|",
-      ...r.holdout.scores.map(s => `| ${s.name} | ${f(s.mae, 3)} | ${f(s.rmse, 3)} | ${f(s.bias, 3)} | ${f(100 * s.skill, 1)}% |`), "");
+      "| Method | Kind | MAE kg | RMSE kg | Bias kg | Skill vs average (95% range) | Skill vs production-adjusted (95% range) |", "|---|---|---|---|---|---|---|",
+      ...r.holdout.scores.map(s => `| ${s.name} | ${s.kind} | ${f(s.mae, 3)} | ${f(s.rmse, 3)} | ${f(s.bias, 3)} | ${f(100 * s.skill, 1)}% (${f(100 * s.skillRange[0], 0)} to ${f(100 * s.skillRange[1], 0)}) | ${f(100 * s.skillVsRate, 1)}% (${f(100 * s.skillVsRateRange[0], 0)} to ${f(100 * s.skillVsRateRange[1], 0)}) |`), "");
   }
   if (r.rolling) {
     out.push(`Rolling origin from ${r.rolling.firstTestDate} (${r.rolling.days} days).`, "",
-      "| Method | MAE kg | Skill vs average |", "|---|---|---|",
-      ...r.rolling.scores.map(s => `| ${s.name} | ${f(s.mae, 3)} | ${f(100 * s.skill, 1)}% |`), "");
+      "| Method | Kind | MAE kg | Skill vs average (95% range) | Skill vs production-adjusted |", "|---|---|---|---|---|",
+      ...r.rolling.scores.map(s => `| ${s.name} | ${s.kind} | ${f(s.mae, 3)} | ${f(100 * s.skill, 1)}% (${f(100 * s.skillRange[0], 0)} to ${f(100 * s.skillRange[1], 0)}) | ${f(100 * s.skillVsRate, 1)}% |`), "");
   }
 }
 out.push("## Limits", "",
   "- One bakery, 100 days, one buyer price. The test days fall in one season (winter), so the result says little about the monsoon.",
+  "- The records are very regular (few distinct baking weights, repeated notes). If they were filled in from a formula, a close fit is expected and says nothing about real crumbs.",
   "- The figures were not weighed through CrumbCycle and were not checked against scale photos.",
   "- A forecast is not a saving. It only helps if the bakery acts on it, for example by booking the buyer or changing how crumbs are caught.");
 

@@ -1,13 +1,25 @@
 /**
- * Forecasting experiment: can tomorrow's crumbs be predicted from what the bakery plans to bake
- * and the weather? Always split by time (train on earlier days, test on later ones) and always
- * compare with the plain historical average, so a model only counts if it beats that.
+ * Crumb estimate test: can a day's crumbs be predicted from baking and humidity?
+ *
+ * Rules that keep it honest:
+ * - Always split by time. A model is fitted on earlier days only and scored on later days it never saw.
+ * - Always compare with two baselines: the plain historical average, and the average crumb rate × the day's baking.
+ * - Say what each method needs on the day. "advance" methods use only what is known the evening before
+ *   (planned baking and the last recorded humidity). "conditional" methods also use the same day's measured
+ *   humidity, so they are retrospective estimates, not forecasts.
+ * - Report a 95% range for every skill figure. Associations only: nothing here shows cause.
  */
 import type { DayRecord } from "./history.js";
 
 export type Target = "totalCrumbsKg" | "floorKg";
-export interface Point { date: string; productionKg: number; humidityPct: number; y: number }
-export interface Model { id: string; name: string; fit: (train: Point[]) => (p: Point) => number }
+export interface Point {
+  date: string; productionKg: number; humidityPct: number;
+  /** Humidity of the previous record, known before the day starts. NaN for the first record. */
+  lastHumidityPct: number;
+  y: number;
+}
+export type Kind = "baseline" | "advance" | "conditional";
+export interface Model { id: string; name: string; kind: Kind; uses: string; fit: (train: Point[]) => (p: Point) => number }
 
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
 
@@ -37,35 +49,78 @@ const rateOf = (train: Point[]) => {
   return p ? train.reduce((s, x) => s + x.y, 0) / p : 0;
 };
 
+/** y = baking × (a + b × humidity / 100), fitted by least squares. Falls back to the plain rate. */
+function humidityFit(train: Point[], h: (p: Point) => number) {
+  const rows = train.filter(p => Number.isFinite(h(p)));
+  const w = rows.length >= 3 ? leastSquares(rows.map(p => [p.productionKg, (p.productionKg * h(p)) / 100]), rows.map(p => p.y)) : null;
+  const r = rateOf(train);
+  return (p: Point) => {
+    const hp = h(p);
+    if (!w || !Number.isFinite(hp)) return r * p.productionKg;
+    return Math.max(0, w[0] * p.productionKg + (w[1] * p.productionKg * hp) / 100);
+  };
+}
+
 export const MODELS: Model[] = [
-  { id: "average", name: "Historical average (baseline)", fit: train => { const m = mean(train.map(p => p.y)); return () => m; } },
-  { id: "rate", name: "Average rate × planned baking", fit: train => { const r = rateOf(train); return p => r * p.productionKg; } },
-  {
-    id: "humidity", name: "Rate that changes with humidity × planned baking",
-    // y = production × (a + b × humidity / 100). Falls back to the plain rate if the fit is impossible.
-    fit: train => {
-      const w = leastSquares(train.map(p => [p.productionKg, (p.productionKg * p.humidityPct) / 100]), train.map(p => p.y));
-      if (!w) { const r = rateOf(train); return p => r * p.productionKg; }
-      return p => Math.max(0, w[0] * p.productionKg + (w[1] * p.productionKg * p.humidityPct) / 100);
-    }
-  }
+  { id: "average", name: "Historical average", kind: "baseline", uses: "Nothing about the day", fit: train => { const m = mean(train.map(p => p.y)); return () => m; } },
+  { id: "rate", name: "Production-adjusted baseline", kind: "baseline", uses: "The day's baking", fit: train => { const r = rateOf(train); return p => r * p.productionKg; } },
+  { id: "lagged", name: "Baking and yesterday's humidity", kind: "advance", uses: "The day's baking and the last humidity recorded before it", fit: train => humidityFit(train, p => p.lastHumidityPct) },
+  { id: "humidity", name: "Baking and the same day's humidity", kind: "conditional", uses: "The day's baking and humidity measured on the day", fit: train => humidityFit(train, p => p.humidityPct) }
 ];
 
-export interface Score { id: string; name: string; mae: number; rmse: number; bias: number; skill: number }
-function score(points: Point[], preds: number[][], ids: Model[]): Score[] {
-  const base = ids.findIndex(m => m.id === "average");
+export interface Score {
+  id: string; name: string; kind: Kind; mae: number; rmse: number; bias: number;
+  /** 1 − MAE / baseline MAE, with a 95% block-bootstrap range. Above 0 means closer than the baseline. */
+  skill: number; skillRange: [number, number];
+  skillVsRate: number; skillVsRateRange: [number, number];
+}
+
+/** Small seeded generator, so every run reports the same ranges. */
+function rng(seed: number) {
+  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32; };
+}
+
+/**
+ * 95% range for 1 − MAE(a)/MAE(b) by moving-block bootstrap: days next to each other are alike,
+ * so whole runs of days are resampled together, keeping each model's errors paired by date.
+ */
+export function skillRange(a: number[], b: number[], block = 5, draws = 2000, seed = 7): [number, number] {
+  const n = a.length, rand = rng(seed), out: number[] = [];
+  if (n < 2) return [NaN, NaN];
+  const L = Math.min(block, n);
+  for (let d = 0; d < draws; d++) {
+    let sa = 0, sb = 0, k = 0;
+    while (k < n) {
+      const start = Math.floor(rand() * (n - L + 1));
+      for (let j = 0; j < L && k < n; j++, k++) { sa += Math.abs(a[start + j]); sb += Math.abs(b[start + j]); }
+    }
+    out.push(sb ? 1 - sa / sb : 0);
+  }
+  out.sort((x, y) => x - y);
+  return [out[Math.floor(0.025 * draws)], out[Math.ceil(0.975 * draws) - 1]];
+}
+
+function score(points: Point[], preds: number[][]): Score[] {
   const err = preds.map(pr => pr.map((v, i) => v - points[i].y));
   const mae = err.map(e => mean(e.map(Math.abs)));
-  return ids.map((m, k) => ({
-    id: m.id, name: m.name, mae: mae[k], rmse: Math.sqrt(mean(err[k].map(e => e * e))), bias: mean(err[k]),
-    skill: mae[base] ? 1 - mae[k] / mae[base] : 0
+  const base = MODELS.findIndex(m => m.id === "average"), rate = MODELS.findIndex(m => m.id === "rate");
+  return MODELS.map((m, k) => ({
+    id: m.id, name: m.name, kind: m.kind, mae: mae[k], rmse: Math.sqrt(mean(err[k].map(e => e * e))), bias: mean(err[k]),
+    skill: mae[base] ? 1 - mae[k] / mae[base] : 0, skillRange: skillRange(err[k], err[base]),
+    skillVsRate: mae[rate] ? 1 - mae[k] / mae[rate] : 0, skillVsRateRange: skillRange(err[k], err[rate])
   }));
 }
 
-export const toPoints = (days: DayRecord[], target: Target): Point[] =>
-  [...days].sort((a, b) => a.date.localeCompare(b.date)).map(d => ({ date: d.date, productionKg: d.productionKg, humidityPct: d.humidityPct, y: d[target] }));
+export const toPoints = (days: DayRecord[], target: Target): Point[] => {
+  const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
+  return sorted.map((d, i) => ({ date: d.date, productionKg: d.productionKg, humidityPct: d.humidityPct, lastHumidityPct: i ? sorted[i - 1].humidityPct : NaN, y: d[target] }));
+};
 
-/** One split: the first share of days trains, the rest tests. Nothing from the test days leaks into training. */
+type Row = { date: string; actual: number } & Record<string, number | string>;
+const rowsOf = (test: Point[], preds: number[][]): Row[] =>
+  test.map((p, i) => ({ date: p.date, actual: p.y, ...Object.fromEntries(MODELS.map((m, k) => [m.id, preds[k][i]])) }));
+
+/** One split: the first share of days trains, the rest tests. Nothing from the test days reaches training. */
 export function holdout(points: Point[], trainShare = 0.7) {
   const cut = Math.round(points.length * trainShare);
   const train = points.slice(0, cut), test = points.slice(cut);
@@ -75,12 +130,11 @@ export function holdout(points: Point[], trainShare = 0.7) {
   return {
     train: { from: train[0].date, to: train.at(-1)!.date, days: train.length },
     test: { from: test[0].date, to: test.at(-1)!.date, days: test.length },
-    scores: score(test, preds, MODELS),
-    series: test.map((p, i) => ({ date: p.date, actual: p.y, ...Object.fromEntries(MODELS.map((m, k) => [m.id, preds[k][i]])) }))
+    scores: score(test, preds), series: rowsOf(test, preds)
   };
 }
 
-/** Rolling origin: predict each day using only the days before it. Harder to get lucky with one split. */
+/** Rolling origin: each day is predicted by models fitted only on the days before it. */
 export function rolling(points: Point[], minTrain = 28) {
   if (points.length <= minTrain + 7) return null;
   const preds: number[][] = MODELS.map(() => []), tested = points.slice(minTrain);
@@ -88,7 +142,7 @@ export function rolling(points: Point[], minTrain = 28) {
     const train = points.slice(0, i);
     MODELS.forEach((m, k) => preds[k].push(m.fit(train)(points[i])));
   }
-  return { firstTestDate: tested[0].date, days: tested.length, scores: score(tested, preds, MODELS) };
+  return { firstTestDate: tested[0].date, days: tested.length, scores: score(tested, preds), series: rowsOf(tested, preds) };
 }
 
 export function experiment(days: DayRecord[]) {

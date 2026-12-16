@@ -16,7 +16,7 @@ export function Records({ store: s }: { store: Store }) {
   return <>
     <div className="line between"><h1>Records</h1><div className="line noprint">{!__SINGLE__ && <button className="btn small" onClick={download}>Download CSV</button>}<button className="btn small quiet" onClick={copy}>Copy as CSV</button>{!__SINGLE__ && <button className="btn small quiet" onClick={() => window.print()}>Print report</button>}</div></div>
     {said && <div className="msg ok" role="status">{said}</div>}
-    <section className="report"><h2>{s.settings.bakery}{sample && " (includes sample records)"}</h2>
+    <section className="report"><h2>{s.settings.bakery}{sample && " (includes simulated records)"}</h2>
       <dl className="facts"><dt>Recorded</dt><dd>{kg(t.recorded)}</dd><dt>Reused as food or feed</dt><dd>{kg(t.recovered)}</dd><dt>Kept out of the bin</dt><dd>{kg(t.diverted)}, {Math.round(t.rate * 100)}%</dd><dt>Binned</dt><dd>{kg(t.binned)}, including failed trials</dd><dt>Waiting or planned</dt><dd>{kg(t.open + t.planned)}</dd><dt>Gained</dt><dd>{money(t.money, c)}</dd></dl></section>
     <div className="table"><table><thead><tr><th>Lot</th><th>Date</th><th>What</th><th className="n">Weight</th><th>Safety</th><th>What happened</th></tr></thead><tbody>{lots.map(l => {
       const runs = s.runs.filter(r => r.lotId === l.id && r.status !== "skipped"), free = freeKg(l, s.runs);

@@ -102,7 +102,8 @@ export function parseHistory(text: string): Parsed {
     }
     const date = String(d.date ?? "");
     if (!bad && !/^\d{4}-\d{2}-\d{2}$/.test(date)) bad = "Date is not in YYYY-MM-DD form";
-    if (!bad && Number.isNaN(Date.parse(`${date}T00:00:00Z`))) bad = "Date does not exist";
+    // Date.parse quietly turns 30 February into 2 March, so check the date reads back the same.
+    if (!bad && (Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date)) bad = "Date does not exist";
     if (bad) { issues.push({ row, date: date || undefined, level: "error", text: `${bad}. Row left out.` }); return; }
     if (seen.has(date)) { duplicates.push(date); issues.push({ row, date, level: "warning", text: "Second record for this date. The first one is kept." }); return; }
     seen.add(date);

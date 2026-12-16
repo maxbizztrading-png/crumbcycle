@@ -21,9 +21,12 @@ export const isProven = (id: string, runs: Run[]) => {
 };
 
 /** Most crumb a route can take in one day once it is proven: recipe limits for own products, demand for sales. */
-export const fullKg = (p: Pathway, s: Settings) => p.id === "same-rusk" ? s.ruskFlourKg * s.ruskPct / 100
+export const fullKg = (p: Pathway, s: Settings) => safe(p.id === "same-rusk" ? s.ruskFlourKg * s.ruskPct / 100
   : p.id === "biscuit" ? s.biscuitFlourKg * s.biscuitPct / 100
-  : s.demand[p.id] ?? p.demandKg ?? 0;
+  : s.demand[p.id] ?? p.demandKg ?? 0);
+
+/** A blank or broken setting must shrink a limit to zero, never remove it. */
+const safe = (v: number) => (Number.isFinite(v) && v > 0 ? v : 0);
 
 export function capacity(p: Pathway, s: Settings, runs: Run[]): { kg: number; trial: boolean } {
   const full = fullKg(p, s);
@@ -84,7 +87,7 @@ export function makePlan(lots: Lot[], runs: Run[], s: Settings, goal: Goal, minu
       money: { low: sum(i => vars[i].m.low), likely: sum(i => vars[i].m.likely), high: sum(i => vars[i].m.high) }
     };
   };
-  const now = run(minutes), more = run(minutes + 30);
+  const mins = safe(minutes), now = run(mins), more = run(mins + 30);
   return {
     allocations: now.vars.map((v, i) => ({ lotId: v.lot.id, pathwayId: v.p.id, kg: now.x[i], trial: capacity(v.p, s, runs).trial }))
       .filter(a => a.kg >= 0.1),

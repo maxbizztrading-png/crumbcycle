@@ -96,7 +96,7 @@ export function useStore() {
   const saveSettings = useCallback((s: Settings) => setData(d => ({ ...d, settings: { ...s, updatedAt: now() } })), []);
   const startFresh = useCallback(() => setData(d => ({
     lots: d.lots.filter(l => !l.sample), runs: d.runs.filter(r => !r.sample), started: true,
-    settings: { ...d.settings, bakery: d.settings.bakery.startsWith("Sample bakery") ? "My bakery" : d.settings.bakery, updatedAt: now() }
+    settings: { ...d.settings, bakery: /^(Sample|Simulated) bakery/.test(d.settings.bakery) ? "My bakery" : d.settings.bakery, updatedAt: now() }
   })), []);
   const loadSample = useCallback(() => setData(d => {
     const s = sampleData();

@@ -1,3 +1,4 @@
+import { cloneElement, isValidElement, useId, type ReactElement } from "react";
 import type { ReactNode } from "react";
 import type { Allergen, Cause, Destination, WasteType } from "../core/types.js";
 import { SOURCES } from "../core/sources.js";
@@ -44,9 +45,12 @@ export function Bars({ rows }: { rows: { label: string; value: number; text: str
   ))}</ul>;
 }
 export const Cite = ({ ids }: { ids: string[] }) => <>{ids.map(i => SOURCES[i] && <a key={i} className="cite" href={SOURCES[i].url} target="_blank" rel="noreferrer">{SOURCES[i].title}</a>)}</>;
-export const Field = ({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) => (
-  <label className="field"><span>{label}</span>{children}{error ? <em className="error">{error}</em> : hint ? <small>{hint}</small> : null}</label>
-);
+/** A labelled form field. The label, hint and error are tied to the input by id, so screen readers announce all three. */
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+  const id = useId(), note = error || hint ? `${id}-note` : undefined;
+  const input = isValidElement(children) ? cloneElement(children as ReactElement<Record<string, unknown>>, { id, "aria-describedby": note, "aria-invalid": error ? true : undefined }) : children;
+  return <div className="field"><label htmlFor={id}>{label}</label>{input}{error ? <em className="error" id={note} role="alert">{error}</em> : hint ? <small id={note}>{hint}</small> : null}</div>;
+}
 export function Choice<T extends string>({ value, options, onChange, label }: { value: T; options: [T, string][]; onChange: (v: T) => void; label: string }) {
   return <div className="choice" role="group" aria-label={label}>{options.map(([v, t]) =>
     <button type="button" key={v} aria-pressed={v === value} className={`c-${v}`} onClick={() => onChange(v)}>{t}</button>)}</div>;

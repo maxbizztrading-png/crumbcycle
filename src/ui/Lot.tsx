@@ -36,7 +36,7 @@ export function LotPage({ store: s, id }: { store: Store; id: string }) {
     s.saveRuns([r]); location.hash = `#/job/${r.id}`;
   };
   return <>
-    <p className="crumbline"><a href="#/records">Records</a> / {lot.id}{lot.sample && <span className="tag">Sample</span>}</p>
+    <p className="crumbline"><a href="#/records">Records</a> / {lot.id}{lot.sample && <span className="tag">Simulated</span>}</p>
     <h1>{kg(lot.kg)} of {TYPE[lot.type].toLowerCase()}</h1>
     <p>{lot.product}. {lot.condition[0].toUpperCase() + lot.condition.slice(1)}, {lot.ageDays === 0 ? "made the same day" : `${lot.ageDays} ${lot.ageDays === 1 ? "day" : "days"} old`} when recorded on {day(lot.createdAt)}. {lot.location}. Filled in by {lot.filledBy}.</p>
     {lot.photo && <img className="thumb" src={lot.photo} alt={`Photo of lot ${lot.id}`} />}

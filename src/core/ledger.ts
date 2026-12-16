@@ -6,10 +6,11 @@ import { CO2E_PER_KG } from "./sources.js";
 export function actualMoney(r: Run, lot: Lot, s: Settings): number {
   const p = pathway(r.pathwayId);
   if (r.status !== "done" || !r.actualKg || !p) return 0;
+  if (r.money !== undefined) return r.money;
   const m = moneyPerKg(p, s, lot.disposalPerKg);
+  // A failed job was binned after all: it costs the work and saves no disposal.
+  if (r.passed === false) return (r.moneyIn ?? 0) - r.actualKg * m.costPerKg;
   if (p.earns === "sale") return (r.moneyIn ?? 0) + r.actualKg * (lot.disposalPerKg - m.costPerKg);
-  // A failed bake replaced no useful flour.
-  if (r.passed === false) return -r.actualKg * m.costPerKg;
   return r.actualKg * m.likely;
 }
 

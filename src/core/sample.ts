@@ -8,7 +8,7 @@ export const unanswered = (): Checks => Object.fromEntries(CHECK_IDS.map(id => [
 
 export const DEFAULTS: Settings = {
   bakery: "My bakery", currency: "Rs", flourPrice: 167, labourPerHour: 200, minutesPerDay: 60,
-  ruskFlourKg: 60, ruskPct: 2, biscuitFlourKg: 12, biscuitPct: 25, biscuitAllergens: ["wheat", "milk", "egg"],
+  ruskFlourKg: 60, ruskPct: 2, biscuitFlourKg: 12, biscuitPct: 25, biscuitAllergens: ["wheat", "milk", "egg"], ruskAllergens: ["wheat", "milk", "egg"],
   prices: {}, demand: {}, updatedAt: "1970-01-01T00:00:00.000Z"
 };
 
@@ -46,5 +46,5 @@ export function sampleData(now = new Date()): { lots: Lot[]; runs: Run[]; settin
     done("J-12", "S-106", "dessert", 1, 6, 5.8, { moneyIn: 1050 }),
     done("J-13", "S-106", "biscuit", 1, 1, 1, { passed: false })
   ];
-  return { lots, runs, settings: { ...DEFAULTS, bakery: "Sample bakery, Karachi", updatedAt: now.toISOString() } };
+  return { lots, runs, settings: { ...DEFAULTS, bakery: "Simulated bakery, Karachi", prices: { feed: { low: 60, likely: 75, high: 80 } }, updatedAt: now.toISOString() } };
 }

@@ -46,6 +46,8 @@ export interface Run {
   passed?: boolean;
   worker?: string;
   doneAt?: string;
+  /** Money worked out when the job was finished, so later price changes never rewrite the ledger. */
+  money?: number;
   sample?: boolean;
 }
 
@@ -62,6 +64,8 @@ export interface Settings {
   biscuitFlourKg: number;
   biscuitPct: number;
   biscuitAllergens: Allergen[];
+  /** Allergens your rusk recipe already declares. Crumbs with any other allergen never go back into it. */
+  ruskAllergens: Allergen[];
   /** Selling price overrides by pathway id. */
   prices: Record<string, Range>;
   /** Most crumb each outside outlet can take in one plan, kg. */

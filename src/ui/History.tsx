@@ -3,7 +3,9 @@ import {
   bySeason, mergeDays, parseHistory, preventionEstimate, reconcile, sha256, totals as dayTotals,
   type DayRecord, type HistoryStore, type Issue
 } from "../core/history.js";
-import { MODELS, experiment, type Target } from "../core/forecast.js";
+import { MODELS, experiment, type Kind, type Target } from "../core/forecast.js";
+import { SIMULATED_SOURCE, simulatedHistory } from "../core/simulate.js";
+import { demoActive } from "./Demo.js";
 import { totals as ledgerTotals } from "../core/ledger.js";
 import { PATHWAYS, moneyPerKg, pathway } from "../core/pathways.js";
 import { fullKg } from "../core/plan.js";
@@ -21,6 +23,7 @@ const dateText = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("e
 const pct = (v: number, digits = 1) => `${v.toFixed(digits)}%`;
 const EVIDENCE = { studied: 0, practice: 1, idea: 2 } as const;
 const COLOR = { usable: "#1f8a5e", floor: "#c2410c", model: "#6b5fb5", actual: "#1c2a23" };
+const KIND: Record<Kind, string> = { baseline: "Baseline", advance: "Advance forecast", conditional: "Conditional estimate" };
 
 interface Report { file: string; rowsRead: number; kept: number; added: number; replaced: number; unchanged: number; duplicates: string[]; issues: Issue[] }
 
@@ -29,6 +32,8 @@ export function History({ store: s }: { store: Store }) {
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [season, setSeason] = useState("all");
+  const [view, setView] = useState<"imported" | "simulated">(() => !load().days.length && demoActive() ? "simulated" : "imported");
+  const sim = useMemo(simulatedHistory, []);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(h)); } catch { setErr("This browser could not keep the records. They will be gone when you close the page."); } }, [h]);
 
@@ -60,17 +65,21 @@ export function History({ store: s }: { store: Store }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  const seasons = useMemo(() => bySeason(h.days), [h.days]);
-  const shown = useMemo(() => season === "all" ? h.days : h.days.filter(d => d.season === season), [h.days, season]);
+  const simulated = view === "simulated", days = simulated ? sim.days : h.days;
+  const seasons = useMemo(() => bySeason(days), [days]);
+  const shown = useMemo(() => season === "all" ? days : days.filter(d => d.season === season), [days, season]);
+  const pick = (v: typeof view) => { setView(v); setSeason("all"); };
 
   return <>
     <section>
-      <p className="crumbline">Before CrumbCycle</p>
-      <h1>The bakery's own records</h1>
+      <p className="crumbline">{simulated ? "Simulated history" : "Before CrumbCycle"}</p>
+      <h1>{simulated ? "A simulated bakery's 100 days" : "The bakery's own records"}</h1>
       <p>Import the daily records the bakery kept before it used CrumbCycle. They set the baseline. <b>CrumbCycle did not weigh, sell or save any of these kilos</b>, so none of them count on the Today screen.</p>
+      <div className="chips noprint" role="group" aria-label="Which records to show"><button aria-pressed={!simulated} onClick={() => pick("imported")}>Imported records ({h.days.length} days)</button><button aria-pressed={simulated} onClick={() => pick("simulated")}>Simulated demo (100 days)</button></div>
     </section>
+    {simulated && <div className="simbanner" role="note"><b>Simulated data.</b> Invented by a formula for the demo. Not any bakery's records, and not a CrumbCycle result.</div>}
 
-    <section className="panel noprint">
+    {!simulated && <section className="panel noprint">
       <h2>{h.days.length ? "Import more days" : "Import daily records"}</h2>
       <p>A CSV with one row a day: production, total crumbs, usable crumbs, floor waste, sales and stock. A date already here is replaced, never added twice.</p>
       <p className="fine">The file stays in this browser. It is not uploaded, and it is not part of the cloud copy. Get the owner's approval before you share anything shown here.</p>
@@ -78,11 +87,12 @@ export function History({ store: s }: { store: Store }) {
         {h.days.length > 0 && <button className="btn small quiet" onClick={remove}>Remove from this device</button>}</div>
       {err && <p className="msg bad" role="alert">{err}</p>}
       {report && <ImportReport r={report} />}
-    </section>
+      {!h.days.length && <p>No records? <button className="link" onClick={() => pick("simulated")}>Explore 100 simulated days</button> to see what this page does.</p>}
+    </section>}
 
-    {h.days.length > 0 && <>
-      <Provenance h={h} onDownload={download} />
-      <Compare store={s} days={h.days} />
+    {days.length > 0 && <>
+      {simulated ? <section className="panel"><h2>Where these figures come from</h2><p>{SIMULATED_SOURCE}</p><p className="fine">The simulated file went through the same import checks as a real one: {sim.rowsRead} rows read, {sim.days.length} kept, {sim.issues.length} issues.</p></section>
+        : <><Provenance h={h} onDownload={download} /><Compare store={s} days={h.days} /></>}
       <div className="chips noprint" role="group" aria-label="Season">
         {[["all", "All days"], ...seasons.map(x => [x.season, x.season])].map(([v, t]) => <button key={v} aria-pressed={season === v} onClick={() => setSeason(v)}>{t}</button>)}
       </div>
@@ -93,10 +103,10 @@ export function History({ store: s }: { store: Store }) {
         <div><h2>Floor waste by season</h2><p className="fine">Kilos lost to the floor for every 100 kg baked. Dividing by production makes busy and quiet seasons comparable.</p>
           <Bars rows={seasons.map(x => ({ label: `${x.season} (${x.days} days, ${x.humidityPct.toFixed(0)}% humidity)`, value: x.floorPer100, text: `${x.floorPer100.toFixed(2)} kg` }))} />
           <SeasonTable rows={seasons} currency={s.settings.currency} /></div>
-        <Stock days={h.days} />
+        <Stock days={days} />
       </section>
-      <NextRupee days={h.days} store={s} />
-      <Forecast days={h.days} />
+      <NextRupee days={days} store={s} simulated={simulated} />
+      <Forecast days={days} />
     </>}
   </>;
 }
@@ -196,7 +206,7 @@ function Stock({ days }: { days: DayRecord[] }) {
 }
 
 /** Prevention first, then whether any route beats the feed price the bakery already gets. */
-function NextRupee({ days, store: s }: { days: DayRecord[]; store: Store }) {
+function NextRupee({ days, store: s, simulated }: { days: DayRecord[]; store: Store; simulated: boolean }) {
   const t = dayTotals(days), e = preventionEstimate(days), c = s.settings.currency, price = Math.round(t.avgPrice);
   const feedSettings = { ...s.settings, prices: { ...s.settings.prices, feed: { low: price, likely: price, high: price } } };
   const feedNet = moneyPerKg(pathway("feed")!, feedSettings, 0).likely, perDay = t.usableKg / Math.max(1, t.days);
@@ -216,7 +226,7 @@ function NextRupee({ days, store: s }: { days: DayRecord[]; store: Store }) {
     <div className="table"><table><thead><tr><th>Route</th><th className="n">Net per kg</th><th className="n">Versus feed</th><th className="n">Daily limit</th><th className="n">Ceiling, {t.days} days</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.p.id}><td>{r.p.name}<small>Evidence: {r.p.evidence}</small></td><td className="n">{money(r.net, c)}</td><td className="n">{r.extra >= 0 ? "+" : ""}{money(r.extra, c)}</td><td className="n">{kg(r.daily)}</td><td className="n">{r.p.evidence === "idea" ? "untested" : r.extra > 0 ? money(r.total, c) : "none"}</td></tr>)}
         <tr><td>Animal feed, what the bakery does now</td><td className="n">{money(feedNet, c)}</td><td className="n">0</td><td className="n">all</td><td className="n">baseline</td></tr></tbody></table></div>
-    <div className="line noprint"><button className="btn small quiet" disabled={using} onClick={() => s.saveSettings(feedSettings)}>{using ? `Plans already use ${c} ${price} a kg for feed` : `Use ${c} ${price} a kg for feed in my plans`}</button></div>
+    {!simulated && <div className="line noprint"><button className="btn small quiet" disabled={using} onClick={() => s.saveSettings(feedSettings)}>{using ? `Plans already use ${c} ${price} a kg for feed` : `Use ${c} ${price} a kg for feed in my plans`}</button></div>}
   </section>;
 }
 
@@ -224,17 +234,30 @@ function Forecast({ days }: { days: DayRecord[] }) {
   const [target, setTarget] = useState<Target>("totalCrumbsKg");
   const results = useMemo(() => experiment(days), [days]);
   const r = results.find(x => x.target === target)!;
-  if (!r.holdout || !r.rolling) return <section><h2>Forecast test</h2><p>Needs at least 36 days of records.</p></section>;
-  const best = r.holdout.scores.filter(x => x.id !== "average").reduce((a, b) => (b.mae < a.mae ? b : a));
-  return <section>
-    <h2>Forecast test</h2>
-    <p>Could the bakery know tomorrow's crumbs today, from what it plans to bake and the weather forecast? Each method learns from earlier days only and is scored on later days it never saw, against the plain historical average.</p>
-    <Choice label="What to forecast" value={target} onChange={setTarget} options={[["totalCrumbsKg", "Total crumbs"], ["floorKg", "Floor waste"]]} />
-    <p>Trained on {dateText(r.holdout.train.from)} to {dateText(r.holdout.train.to)} ({r.holdout.train.days} days), tested on {dateText(r.holdout.test.from)} to {dateText(r.holdout.test.to)} ({r.holdout.test.days} days). <b>{best.name}</b> was off by {best.mae.toFixed(3)} kg a day on average, {best.skill > 0 ? `${pct(100 * best.skill, 0)} closer than` : "no better than"} the historical average.</p>
+  if (!r.holdout || !r.rolling) return <section><h2>Can crumbs be estimated ahead?</h2><p>Needs at least 36 days of records.</p></section>;
+  const sc = (id: string, set = r.holdout!.scores) => set.find(x => x.id === id)!;
+  const adv = sc("lagged"), cond = sc("humidity");
+  const range = (v: [number, number]) => `${pct(100 * v[0], 0)} to ${pct(100 * v[1], 0)}`;
+  return <section id="estimates">
+    <h2>Can crumbs be estimated ahead?</h2>
+    <p>Each method is fitted on earlier days only and scored on later days it never saw. It has to beat two baselines: the plain <b>historical average</b>, and a <b>production-adjusted baseline</b> (the average crumb rate × that day's baking).</p>
+    <Choice label="What to estimate" value={target} onChange={setTarget} options={[["totalCrumbsKg", "Total crumbs"], ["floorKg", "Floor waste"]]} />
+    <p>Fitted on {dateText(r.holdout.train.from)} to {dateText(r.holdout.train.to)} ({r.holdout.train.days} days), tested on {dateText(r.holdout.test.from)} to {dateText(r.holdout.test.to)} ({r.holdout.test.days} days).
+      {" "}The <b>advance forecast</b>, which uses only the humidity recorded the day before, missed by {adv.mae.toFixed(3)} kg a day: {pct(100 * adv.skill, 0)} closer than the historical average (95% range {range(adv.skillRange)}) and {pct(100 * adv.skillVsRate, 0)} closer than the production-adjusted baseline ({range(adv.skillVsRateRange)}).
+      {" "}The <b>conditional estimate</b>, which uses humidity measured on the day itself, missed by {cond.mae.toFixed(3)} kg. It is a look back, not a forecast.</p>
     <ForecastChart series={r.holdout.series} />
-    <div className="table"><table><thead><tr><th>Method</th><th className="n">Average miss, test days</th><th className="n">Better than average</th><th className="n">Average miss, day-by-day</th><th className="n">Better than average</th></tr></thead>
-      <tbody>{MODELS.map(m => { const a = r.holdout!.scores.find(x => x.id === m.id)!, b = r.rolling!.scores.find(x => x.id === m.id)!; return <tr key={m.id}><td>{m.name}</td><td className="n">{a.mae.toFixed(3)} kg</td><td className="n">{m.id === "average" ? "baseline" : pct(100 * a.skill)}</td><td className="n">{b.mae.toFixed(3)} kg</td><td className="n">{m.id === "average" ? "baseline" : pct(100 * b.skill)}</td></tr>; })}</tbody></table></div>
-    <p className="fine">Day-by-day: from {dateText(r.rolling.firstTestDate)}, each of {r.rolling.days} days is predicted from all days before it. Limits: one bakery, one buyer price, and the test days are all winter. A very close fit can also mean the records follow a formula rather than a scale, so check how they were kept. A forecast saves nothing by itself; it helps only if the bakery acts on it.</p>
+    <div className="table"><table><thead><tr><th>Method</th><th>Kind</th><th className="n">Average miss, test days</th><th className="n">Closer than the historical average</th><th className="n">Closer than the production-adjusted baseline</th><th className="n">Average miss, day by day</th></tr></thead>
+      <tbody>{MODELS.map(m => { const a = sc(m.id), b = sc(m.id, r.rolling!.scores); return <tr key={m.id}><td>{m.name}<small>Uses: {m.uses.toLowerCase()}</small></td><td>{KIND[m.kind]}</td><td className="n">{a.mae.toFixed(3)} kg</td>
+        <td className="n">{m.id === "average" ? "baseline" : <>{pct(100 * a.skill, 0)}<small>{range(a.skillRange)}</small></>}</td>
+        <td className="n">{m.id === "rate" ? "baseline" : m.id === "average" ? pct(100 * a.skillVsRate, 0) : <>{pct(100 * a.skillVsRate, 0)}<small>{range(a.skillVsRateRange)}</small></>}</td>
+        <td className="n">{b.mae.toFixed(3)} kg</td></tr>; })}</tbody></table></div>
+    <details><summary>Method, limits and uncertainty</summary><ul className="prose">
+      <li><b>Time split:</b> the first 70% of days fit each method; the last 30% test it. <b>Day by day:</b> from {dateText(r.rolling.firstTestDate)}, each of {r.rolling.days} days is predicted from all days before it.</li>
+      <li><b>95% ranges</b> come from a block bootstrap of the test days (blocks of 5 days, 2,000 draws), because neighbouring days are alike. A range that crosses 0% means no clear difference.</li>
+      <li><b>Advance forecasts</b> assume the bakery knows tomorrow's baking the evening before. <b>Conditional estimates</b> use the same day's measured humidity, so they show how well the records can be explained after the fact, not what could be known in advance.</li>
+      <li><b>Association, not cause.</b> Humid days lining up with more crumbs does not prove humidity makes crumbs; season, staff and products change together.</li>
+      <li><b>Limits:</b> one bakery, about 100 days, and the test days fall in a single season. A very close fit can also mean the records were filled in from a formula rather than weighed. An estimate saves nothing by itself.</li>
+    </ul></details>
   </section>;
 }
 
@@ -242,13 +265,13 @@ type Row = { date: string; actual: number } & Record<string, number | string>;
 function ForecastChart({ series }: { series: Row[] }) {
   const [hi, setHi] = useState<number | null>(null);
   const W = 760, H = 230, L = 40, T = 24, B = 24, n = series.length;
-  const lines = [{ id: "actual", name: "Recorded", color: COLOR.actual, dash: "" }, { id: "humidity", name: "Humidity model", color: COLOR.model, dash: "" }, { id: "average", name: "Historical average", color: COLOR.floor, dash: "6 5" }];
+  const lines = [{ id: "actual", name: "Recorded", color: COLOR.actual, dash: "" }, { id: "lagged", name: "Advance forecast", color: COLOR.model, dash: "" }, { id: "rate", name: "Production-adjusted baseline", color: COLOR.usable, dash: "2 4" }, { id: "average", name: "Historical average", color: COLOR.floor, dash: "6 5" }];
   const max = Math.max(...series.flatMap(r => lines.map(l => Number(r[l.id])))) * 1.1;
   const x = (i: number) => L + ((W - L - 8) * i) / Math.max(1, n - 1), y = (v: number) => T + (H - T - B) * (1 - v / max);
   const d = hi === null ? null : series[hi];
   const pick = (e: React.PointerEvent<SVGSVGElement>) => { const b = e.currentTarget.getBoundingClientRect(); const px = ((e.clientX - b.left) / b.width) * W; setHi(Math.max(0, Math.min(n - 1, Math.round(((px - L) / (W - L - 8)) * (n - 1))))); };
   return <div className="chart">
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Recorded and forecast kilos for each test day. Table above." onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHi(null)}>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Recorded kilos and each method's estimate for every test day. Scores in the table below." onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHi(null)}>
       {[0, max / 2, max].map(v => <g key={v}><line x1={L} x2={W} y1={y(v)} y2={y(v)} className="grid-line" /><text x={L - 6} y={y(v) + 4} className="tick" textAnchor="end">{v.toFixed(1)}</text></g>)}
       <text x={4} y={11} className="tick">kg</text>
       {lines.map(l => <polyline key={l.id} fill="none" stroke={l.color} strokeWidth={2} strokeDasharray={l.dash} strokeLinejoin="round" points={series.map((r, i) => `${x(i)},${y(Number(r[l.id]))}`).join(" ")} />)}
