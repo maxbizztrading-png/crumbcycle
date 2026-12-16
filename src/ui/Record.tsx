@@ -7,7 +7,7 @@ import type { Allergen, Answer, Cause, Condition, Lot, WasteType } from "../core
 import { ALLERGEN_NAMES, CAUSE, Choice, Field, TYPE } from "./bits.js";
 import { Status } from "./Today.js";
 import { newId, now, post, shrink, type Store } from "./store.js";
-import { demoActive } from "./Demo.js";
+import { demoActive } from "./mode.js";
 
 const SAMPLE = "10 kg cardamom rusk crumbs, dry, made today, from under the slicer";
 

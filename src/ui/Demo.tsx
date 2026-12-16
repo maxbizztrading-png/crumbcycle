@@ -1,31 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { Store } from "./store.js";
 import { activeRecords } from "../core/ledger.js";
+import { demoActive, useDemo, writeDemo, type DemoState } from "./mode.js";
 
 /**
  * The 90-second judge demo: a guide bar that walks through the real screens with simulated records.
  * It never touches imported history, and it needs no account, key or private file.
  */
-const KEY = "crumbcycle.demo";
-interface State { step: number; job?: string }
-const EVENT = "crumbcycle-demo";
-
-function read(): State | null { try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; } }
-function write(s: State | null) {
-  try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* demo still works for this page */ }
-  dispatchEvent(new Event(EVENT));
-}
-export function useDemo(): State | null {
-  const [s, setS] = useState(read);
-  useEffect(() => { const f = () => setS(read()); addEventListener(EVENT, f); addEventListener("storage", f); return () => { removeEventListener(EVENT, f); removeEventListener("storage", f); }; }, []);
-  return s;
-}
-export const demoActive = () => read() !== null;
+const write = writeDemo;
+type State = DemoState;
+export { demoActive, useDemo };
 
 /** The records a screen should count: simulated or real, never both. */
 export function useActive(store: Store) {
   const demo = useDemo() !== null;
-  return { ...store, ...activeRecords(store.lots, store.runs, demo) };
+  return { ...store, ...activeRecords(store.lots, store.runs, demo, store.started) };
 }
 
 interface Step { title: string; text: string; go: (s: Store, d: State) => string; focus?: string }

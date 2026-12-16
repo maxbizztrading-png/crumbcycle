@@ -5,12 +5,13 @@ import {
 } from "../core/history.js";
 import { MODELS, experiment, type Kind, type Target } from "../core/forecast.js";
 import { SIMULATED_SOURCE, simulatedHistory } from "../core/simulate.js";
-import { demoActive } from "./Demo.js";
+import { demoActive } from "./mode.js";
 import { totals as ledgerTotals } from "../core/ledger.js";
 import { PATHWAYS, moneyPerKg, pathway } from "../core/pathways.js";
 import { fullKg } from "../core/plan.js";
 import { Bars, Choice, kg, money } from "./bits.js";
 import type { Store } from "./store.js";
+import { PilotEvidence } from "./Pilot.js";
 
 /** Kept apart from the app's own records: never copied to the cloud, never counted as CrumbCycle's work. */
 const KEY = "crumbcycle.history.v1";
@@ -108,6 +109,7 @@ export function History({ store: s }: { store: Store }) {
       <NextRupee days={days} store={s} simulated={simulated} />
       <Forecast days={days} />
     </>}
+    <PilotEvidence store={s} simulated={simulated} ownerDays={h.days} />
   </>;
 }
 

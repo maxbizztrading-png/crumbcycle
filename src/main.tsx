@@ -37,7 +37,7 @@ function App() {
         : store.lots.some(l => l.sample) && <div className="sample noprint" role="note">Simulated demo records are kept apart and never added to your totals. <button className="link" onClick={store.startFresh}>Remove them</button></div>}
       {!store.storageOk && <div className="msg bad" role="alert">This browser is not saving records. Download the CSV before you close the page.</div>}
       {at.page === "record" ? <Record store={store} /> : at.page === "plan" ? <PlanPage store={store} /> : at.page === "lot" ? <LotPage key={at.id} store={store} id={at.id} />
-        : at.page === "job" ? <JobPage key={at.id} store={store} id={at.id} /> : at.page === "records" ? <Records store={store} /> : at.page === "method" ? <Method store={store} /> : at.page === "history" ? <History store={store} /> : at.page === "about" ? <About /> : <Today store={store} />}
+        : at.page === "job" ? <JobPage key={at.id} store={store} id={at.id} /> : at.page === "records" ? <Records store={store} /> : at.page === "method" ? <Method key={store.simulated ? "simulated" : "own"} store={store} /> : at.page === "history" ? <History store={store} /> : at.page === "about" ? <About /> : <Today store={store} />}
     </main></div>;
 }
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

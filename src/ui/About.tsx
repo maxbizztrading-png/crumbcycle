@@ -11,6 +11,9 @@ export const AUDIT = [
   { id: "A4", area: "Planner", defect: "A blank setting removed a limit: 9 kg planned for a 1.2 kg trial.", fix: "A blank or broken limit now counts as zero.", test: "A4 planner" },
   { id: "A5", area: "Parser", defect: "The note reader read “1,000 g” as 0.001 kg.", fix: "A comma before three digits is read as thousands.", test: "A5 reader" },
   { id: "A6", area: "Parser", defect: "The history import turned 30 February into 2 March, so a day could be counted twice.", fix: "Dates must read back exactly as written.", test: "A6 import" },
+  { id: "D1", area: "Mode", defect: "Start with my own bakery removed the simulated records but left the demo running, so new lots were marked simulated.", fix: "Leaving the simulated bakery ends the demo in the same step.", test: "D1 leaving the demo" },
+  { id: "D2", area: "Mode", defect: "Prices, allergens, minutes and demand edited in the demo were kept as the bakery's own settings.", fix: "The demo and the bakery each have their own settings; nothing is copied across.", test: "D2 settings edited" },
+  { id: "E1", area: "Exports", defect: "The Records list and CSV mixed simulated and real records.", fix: "One workspace per list and export; simulated exports are named and marked.", test: "E1 the records list" },
   { id: "B1", area: "Parser", defect: "A note giving several weights (60 kg baked, 3 kg crumbs…) filled in 60 kg as the lot.", fix: "With more than one weight, none is filled in; the screen lists them and a person enters the lot's weight.", test: "B1 reader" },
   { id: "B2", area: "Safety", defect: "Floor-contact crumbs were still allowed as animal feed.", fix: "Pilot policy: floor contact closes food, rework and feed. Compost only.", test: "B2 safety" },
   { id: "C1", area: "Safety", defect: "A lot on hold could still be planned or sent to a job for routes its open questions did not touch.", fix: "A held lot gets no route until every check is answered.", test: "C1 hold" },
@@ -24,6 +27,7 @@ export const AUDIT = [
 
 const CLAIMS = [
   ["The safety gate can only close routes", "All 19,683 answer sets in 3 conditions: a worse answer never opens a route.", "never opens a destination"],
+  ["Safety overrides every plan", "2,000 random lots, two goals: the planner only uses routes the safety gate leaves open.", "S1 safety overrides"],
   ["AI can raise an alarm, never clear one", "Every hazard and answer set.", "can raise an alarm but never clear one"],
   ["The planner's solver is correct", "Matches SciPy on 300 random linear programs.", "matches SciPy"],
   ["Plans respect every limit", "Weight, capacity and time, for both goals.", "respects weight, capacity and time"],

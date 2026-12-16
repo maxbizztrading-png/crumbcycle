@@ -21,6 +21,7 @@ export function Method({ store: s }: { store: Store }) {
   };
   return <>
     <h1>My bakery and method</h1>
+    {s.simulated && <div className="simbanner" role="note"><b>Simulated bakery's settings.</b> Changes here stay with the simulated records. Your own bakery's settings are kept apart and are not changed.</div>}
     <form onSubmit={save}>
       <section><h2>Your numbers</h2><p>The starting numbers are guesses unless a source is named. Replace them with yours.</p>
         <div className="grid"><Field label="Bakery name"><input maxLength={60} value={d.bakery} onChange={e => setD({ ...d, bakery: e.target.value })} /></Field><Field label="Currency"><input maxLength={5} required value={d.currency} onChange={e => setD({ ...d, currency: e.target.value })} /></Field>

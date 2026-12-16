@@ -6,8 +6,9 @@ import { CO2E_PER_KG } from "./sources.js";
  * Simulated and real records are never added together. While the demo runs, only simulated records count;
  * otherwise a bakery's own records are used as soon as it has any.
  */
-export function activeRecords(lots: Lot[], runs: Run[], demo = false) {
-  const simulated = demo || !lots.some(l => !l.sample);
+export function activeRecords(lots: Lot[], runs: Run[], demo = false, started = true) {
+  // Same rule as showsSimulated in workspace.ts.
+  const simulated = demo || (!lots.some(l => !l.sample) && (lots.some(l => l.sample) || !started));
   return { simulated, lots: lots.filter(l => !!l.sample === simulated), runs: runs.filter(r => !!r.sample === simulated) };
 }
 

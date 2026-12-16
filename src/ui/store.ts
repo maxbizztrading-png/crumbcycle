@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lot, Run, Settings } from "../core/types.js";
-import { DEFAULTS, sampleData } from "../core/sample.js";
+import { activeSettings, firstVisit, fromStored, ownBakery, saveSettingsTo, showsSimulated, withSample, type Data } from "../core/workspace.js";
+import { endDemo, useDemo } from "./mode.js";
 
 const KEY = "crumbcycle.v1", WS = "crumbcycle.workspace";
-export interface Data { lots: Lot[]; runs: Run[]; settings: Settings; started: boolean }
 export interface Server { ai: { provider: string; model: string } | null; cloud: boolean }
 type Row = { kind: "lot" | "run" | "settings"; id: string; updatedAt: string; deleted: boolean; data: object };
 
@@ -13,9 +13,9 @@ export const newId = (p: string) => `${p}-${Date.now().toString(36).slice(-5)}${
 function load(): Data {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? "null");
-    if (d && Array.isArray(d.lots) && Array.isArray(d.runs)) return { ...d, settings: { ...DEFAULTS, ...d.settings } };
+    if (d && Array.isArray(d.lots) && Array.isArray(d.runs)) return fromStored(d);
   } catch { /* blocked or damaged storage: start from the sample */ }
-  return { ...sampleData(), started: false };
+  return firstVisit();
 }
 export function workspaceCode(): string {
   try {
@@ -54,7 +54,7 @@ export function useStore() {
       const { rows } = await r.json() as { rows: Row[] };
       for (const x of rows) sent.current.set(`${x.kind}:${x.id}`, new Date(x.updatedAt).toISOString());
       if (rows.length) setData(d => {
-        const base: Data = d.started ? d : { lots: [], runs: [], settings: d.settings, started: true };
+        const base: Data = d.started ? d : { ...d, lots: [], runs: [], started: true };
         const merge = <T extends { id: string; updatedAt: string }>(mine: T[], kind: string) => {
           const m = new Map(mine.map(x => [x.id, x]));
           for (const x of rows) if (x.kind === kind && !x.deleted) {
@@ -64,7 +64,7 @@ export function useStore() {
           return [...m.values()];
         };
         const st = rows.find(x => x.kind === "settings")?.data as Settings | undefined;
-        return { started: true, lots: merge(base.lots, "lot"), runs: merge(base.runs, "run"), settings: st && st.updatedAt > base.settings.updatedAt ? { ...DEFAULTS, ...st } : base.settings };
+        return { started: true, lots: merge(base.lots, "lot"), runs: merge(base.runs, "run"), demoSettings: base.demoSettings, settings: st && st.updatedAt > base.settings.updatedAt ? fromStored({ lots: [], runs: [], started: true, settings: st, demoSettings: base.demoSettings }).settings : base.settings };
       });
       pulled.current = true; setSync("saved"); setData(d => ({ ...d }));
     }).catch(() => setSync("failed"));
@@ -93,16 +93,14 @@ export function useStore() {
     for (const r of list) m.set(r.id, { ...r, updatedAt: now() });
     return { ...d, runs: [...m.values()] };
   }), []);
-  const saveSettings = useCallback((s: Settings) => setData(d => ({ ...d, settings: { ...s, updatedAt: now() } })), []);
-  const startFresh = useCallback(() => setData(d => ({
-    lots: d.lots.filter(l => !l.sample), runs: d.runs.filter(r => !r.sample), started: true,
-    settings: { ...d.settings, bakery: /^(Sample|Simulated) bakery/.test(d.settings.bakery) ? "My bakery" : d.settings.bakery, updatedAt: now() }
-  })), []);
-  const loadSample = useCallback(() => setData(d => {
-    const s = sampleData();
-    return { ...d, lots: [...d.lots.filter(l => !l.sample), ...s.lots], runs: [...d.runs.filter(r => !r.sample), ...s.runs] };
-  }), []);
-  return { ...data, server, sync, storageOk, saveLot, saveRuns, saveSettings, startFresh, loadSample };
+  const demo = useDemo() !== null;
+  // Settings are saved into the workspace on screen: the simulated bakery's or the bakery's own.
+  const saveSettings = useCallback((s: Settings) => setData(d => saveSettingsTo(d, demo, s)), [demo]);
+  // Leaving the simulated bakery also ends the judge demo, so nothing recorded later is marked simulated.
+  const startFresh = useCallback(() => { endDemo(); setData(ownBakery); }, []);
+  const loadSample = useCallback(() => setData(withSample), []);
+  const { demoSettings, ...rest } = data;
+  return { ...rest, settings: activeSettings(data, demo), bakerySettings: data.settings, demoSettings, simulated: showsSimulated(data, demo), server, sync, storageOk, saveLot, saveRuns, saveSettings, startFresh, loadSample };
 }
 export type Store = ReturnType<typeof useStore>;
 

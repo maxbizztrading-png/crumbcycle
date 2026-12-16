@@ -2,15 +2,75 @@
 
 Every defect found in the two independent audits, how to reproduce it, the fix, the test that guards it, and the result.
 
-- All tests live in [`tests/audit.test.ts`](../tests/audit.test.ts) (the B2 change also updated one test in `tests/api.test.ts`).
-- Run them with `npx vitest run tests/audit.test.ts`.
+- Tests live in [`tests/audit.test.ts`](../tests/audit.test.ts) (A, F, B, C) and [`tests/release.test.ts`](../tests/release.test.ts) (D, E, P). The B2 change also updated one test in `tests/api.test.ts`.
+- Run them with `npx vitest run tests/audit.test.ts tests/release.test.ts`.
 - Every fixture is invented. No bakery's records are used in any test.
 - **Old-code check:** each test was also run against the release before its fix. Each fails there and passes now. That shows the test really catches the defect.
   - A1–A6 and F2–F3 fail on `bf9b788`.
   - B1, B2 and C1–C6 fail on `8176555`.
+  - D1 and D2 were reproduced in the browser on `1d16266` before the fix (below). Their tests use the new workspace module, so they cannot run on the old code.
   - F1, F4 and F5 are guards for properties that were already correct.
 
-**Feature freeze:** after these corrections, no new features are added before judging. Only fixes to defects in this file are allowed.
+**Feature freeze:** after these corrections, no new features are added before judging. Only fixes to defects in this file are allowed. The single exception, approved for the final release, is the Pilot Evidence section (P1–P4).
+
+## Final release audit (independent test of production commit 0ff219e)
+
+### D1 · Mode · Leaving the demo left it running
+
+- **Reproduce:** fresh browser → *Start with my own bakery* → start the judge demo → *Start with my own bakery* again → record a lot.
+- **Defect (seen on `1d16266`):** the simulated records were removed, but the demo stayed on. The new 3 kg lot was saved as **simulated**, and the guide bar was still shown.
+- **Fix:** *Start with my own bakery* now ends the judge demo in the same step. Which workspace is shown follows one rule, in `src/core/workspace.ts`:
+  1. While the demo runs, the simulated workspace is shown.
+  2. Otherwise the bakery's own records win as soon as there is one.
+  3. After *Start with my own bakery*, the bakery's own workspace is shown even when it is still empty.
+- **Tests:** `D1 leaving the demo` (release.test.ts); `C5 simulated and real records` still passes.
+- **Result:** in the browser, after the same steps the demo is off, the bar is gone, and the new lot is saved as real. Today shows "0 kg of 3 kg".
+
+### D2 · Mode · Demo settings leaked into the bakery's own settings
+
+- **Reproduce:** *Start with my own bakery* → set flour price to Rs 190 → start the demo → set flour price to Rs 999 → *Start with my own bakery*.
+- **Defect (seen on `1d16266`):** the bakery's flour price became Rs 999. There was one settings object, shared by both workspaces, so prices, allergens, capacities and demand limits all leaked the same way.
+- **Fix:** two settings objects. The demo's settings are edited only while simulated records are shown, and the bakery's own only otherwise.
+  - Starting a demo gives the demo fresh simulated settings. Leaving it never copies anything across.
+  - Only the bakery's own settings are ever copied to the cloud.
+  - A save from an older version is split without losing the bakery's settings.
+  - *My bakery* says when it is editing the simulated bakery's settings.
+- **Tests:** `D2 settings edited in the demo never reach the bakery's own settings` and `D2 an older save with one settings object is split`. They cover prices, allergens, minutes, demand and a plan that must keep the bakery's own demand limit.
+- **Result:** in the browser, the bakery's flour price stays Rs 190 during and after the demo, while the demo keeps its Rs 999. Starting the demo again starts it from Rs 167 and keeps the real lot.
+
+### E1 · Exports · The Records CSV mixed simulated and real records
+
+- **Defect:** *Records*, its totals and *Download / Copy CSV* listed simulated and real lots together.
+- **Fix:** Records shows and exports one workspace only. A simulated export is named `crumbcycle-simulated-….csv`, and every row says `is_sample = yes`.
+- **Test:** `E1 the records list and CSV hold one workspace only`.
+- **Result:** in the browser, the bakery's export has 1 row, all `no`; the demo's has 14 rows, all `yes`.
+
+### S1 · Safety · Every recommendation passes the gate (release check)
+
+- **Check:** 2,000 random lots (any answer to each check, condition, age and allergens), planned for both goals.
+- **Result:** every allocation uses a route the gate leaves open and that fits the lot's recipe and allergen limits. No lot on hold is ever planned.
+- This adds to the existing gate tests: all 19,683 answer sets can only close routes, AI can never clear a warning, and the server filters AI ideas through the same gate.
+- **Test:** `S1 safety overrides every recommendation` (release.test.ts).
+
+### Pilot Evidence (the one approved addition)
+
+A section at the end of *History*:
+
+- Dated measurements of baking and floor loss, before and after a recorded prevention change.
+- Floor loss per 100 kg baked, with a 95% bootstrap range once each side has 7 measured days.
+- Weighed, approved CrumbCycle outcomes, and the net gain over the feed buyer, which is an estimate.
+- Every figure is tagged *Owner-supplied record*, *Simulated*, *Measured*, *Estimate* or *Pending*.
+- A printable summary.
+
+| ID | Rule | Test |
+|---|---|---|
+| P1 | A period without measurements stays **pending**. Nothing is filled in, and no change is reported | `P1 pilot` |
+| P2 | Floor loss is normalised per 100 kg baked. Impossible dates, future days and floor loss above baking are refused | `P2 pilot` |
+| P3 | Only weighed jobs marked good count. Failed jobs, jobs with no result and planned jobs do not. Only lots that could legally go to feed are compared with feed | `P3 pilot` |
+| P4 | The demo's pilot is generated, labelled simulated, and the same on every visit | `P4 pilot` |
+
+- **Privacy:** the bakery's measurements stay in this browser, under a separate key. They are not synced, not in the CSV and not in Git.
+- **Separation:** the owner's imported history appears only as context, tagged *Owner-supplied record*. It is never part of the before-and-after comparison, and never counted as recovery.
 
 ## Release blockers (independent test of production commit 8176555)
 
@@ -71,7 +131,7 @@ Closing feed for floor-contact crumbs and counting finished jobs against daily l
 
 ## Full suite and build
 
-- `npx vitest run`: **64 of 64 tests pass.**
+- `npx vitest run`: **all tests pass** (73 at the final release; see the transparency page for the count of the build being served).
 - `npm run build`: type check, test report, then the production bundle.
   - The build fails if any test fails, so a defect cannot reach the public site.
   - The site's *How it is built* page (`#/about`) shows the test results of the exact build being served.
