@@ -1,6 +1,6 @@
 /** Shapes for AI output, and the one-way rule for using it. */
 import { z } from "zod";
-import type { Checks, Lot } from "./types.js";
+import type { Checks, Condition, Lot } from "./types.js";
 import { assess, CHECK_IDS } from "./gate.js";
 
 const TYPES = ["rusk_crumbs", "broken_rusk", "bread_crumbs", "unsold_bread", "unsold_cake", "offcuts"] as const;
@@ -44,6 +44,18 @@ export function addHazards(checks: Checks, hazards: readonly string[]): Checks {
   const out = { ...checks };
   for (const id of CHECK_IDS) if (hazards.includes(id)) out[id] = "yes";
   return out;
+}
+
+const WORSE = { dry: 0, soft: 1, damp: 2 } as const;
+/**
+ * A machine reading (AI or the note reader) may make the condition or age worse, never better.
+ * What a person already entered stays unless the reading is more cautious.
+ */
+export function cautious(current: { condition?: Condition | ""; ageDays?: number }, read: { condition?: Condition | null; ageDays?: number | null }) {
+  const condition = !read.condition ? current.condition || undefined : !current.condition ? read.condition
+    : WORSE[read.condition] > WORSE[current.condition] ? read.condition : current.condition;
+  const ageDays = read.ageDays == null ? current.ageDays : current.ageDays == null || !Number.isFinite(current.ageDays) ? read.ageDays : Math.max(current.ageDays, read.ageDays);
+  return { condition, ageDays };
 }
 
 /** Every AI idea passes the same gate as the built-in routes. */

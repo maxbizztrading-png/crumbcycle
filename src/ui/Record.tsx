@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { assess, CHECKS, CHECK_IDS } from "../core/gate.js";
 import { readNote } from "../core/reader.js";
-import { addHazards, type AiReading } from "../core/ai.js";
+import { addHazards, cautious, type AiReading } from "../core/ai.js";
 import { unanswered } from "../core/sample.js";
 import type { Allergen, Answer, Cause, Condition, Lot, WasteType } from "../core/types.js";
 import { ALLERGEN_NAMES, CAUSE, Choice, Field, TYPE } from "./bits.js";
 import { Status } from "./Today.js";
 import { newId, now, post, shrink, type Store } from "./store.js";
+import { demoActive } from "./Demo.js";
 
 const SAMPLE = "10 kilo elaichi rusk ka choora, sukha hai, aaj ka, slicer ke neeche se";
 
@@ -37,13 +38,16 @@ export function Record({ store: s }: { store: Store }) {
 
   const apply = (d: { product?: string | null; type?: WasteType | null; kg?: number | null; condition?: Condition | null; ageDays?: number | null; flavour?: Lot["flavour"] | null; cause?: Cause; hazards: string[] }) => {
     if (d.kg) setKg(String(d.kg));
-    if (d.ageDays != null) setAge(String(d.ageDays));
-    set(Object.fromEntries(Object.entries({ product: d.product, type: d.type, condition: d.condition, flavour: d.flavour, cause: d.cause }).filter(([, v]) => v != null)));
+    // A reading may make condition and age more cautious, never less.
+    const safe = cautious({ condition: f.condition, ageDays: ageText === "" ? undefined : Number(ageText) }, d);
+    if (safe.ageDays != null) setAge(String(safe.ageDays));
+    set(Object.fromEntries(Object.entries({ product: d.product, type: d.type, condition: safe.condition, flavour: d.flavour, cause: d.cause }).filter(([, v]) => v != null)));
     setChecks(c => addHazards(c, d.hazards));
   };
   const fill = () => {
     const d = readNote(note); apply(d); setFilledBy("note reader");
-    const n = Object.keys(d).length - 1 + d.hazards.length;
+    const n = Object.keys(d).filter(k => k !== "hazards" && k !== "quantities").length + d.hazards.length;
+    if (d.quantities) { setKg(""); setMsg({ tone: "bad", text: `Your note gives ${d.quantities.length} weights: ${d.quantities.map(q => `${q} kg`).join(", ")}. Weigh this lot and enter its weight yourself.${n ? ` ${n} other details were filled in; check each one.` : ""}${d.hazards.length ? " Your note mentions a problem, so it is marked below." : ""}` }); return; }
     setMsg(n ? { tone: "ok", text: `Filled in ${n} ${n === 1 ? "detail" : "details"} from your note by keyword. Check each one.${d.hazards.length ? " Your note mentions a problem, so it is marked below." : ""}` }
       : { tone: "bad", text: "Nothing recognised in that note. Fill in the form below." });
   };
@@ -67,7 +71,9 @@ export function Record({ store: s }: { store: Store }) {
     const id = newId("L");
     s.saveLot({
       id, createdAt: now(), updatedAt: now(), product: f.product.trim().slice(0, 60), type: f.type, kg: weight, condition: f.condition, ageDays: age, checks,
-      allergens: f.allergens, flavour: f.flavour, cause: f.cause, disposalPerKg: disposal, location: f.location.trim().slice(0, 60), note: note.slice(0, 600), photo: photo?.small, filledBy
+      allergens: f.allergens, flavour: f.flavour, cause: f.cause, disposalPerKg: disposal, location: f.location.trim().slice(0, 60), note: note.slice(0, 600), photo: photo?.small, filledBy,
+      // Recorded during the judge demo: simulated, kept apart from the bakery's own records.
+      ...(demoActive() ? { sample: true } : {})
     });
     location.hash = `#/lot/${id}`;
   };

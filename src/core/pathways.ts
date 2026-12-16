@@ -120,6 +120,7 @@ export interface Fit { ok: boolean; reason?: string }
 /** Safety gate first, then allergens, then whether the material suits the product. */
 export function fits(lot: Lot, p: Pathway, s: Settings): Fit {
   const gate = assess(lot);
+  if (gate.status === "hold") return { ok: false, reason: `Held until a person finishes the checks: ${gate.toCheck.join(" ")}` };
   if (!gate.open.includes(p.destination)) {
     const f = gate.findings.find(x => x.closes.includes(p.destination))!;
     return { ok: false, reason: f.why };

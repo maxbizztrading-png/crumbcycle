@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Store } from "./store.js";
+import { activeRecords } from "../core/ledger.js";
 
 /**
  * The 90-second judge demo: a guide bar that walks through the real screens with simulated records.
@@ -21,6 +22,12 @@ export function useDemo(): State | null {
 }
 export const demoActive = () => read() !== null;
 
+/** The records a screen should count: simulated or real, never both. */
+export function useActive(store: Store) {
+  const demo = useDemo() !== null;
+  return { ...store, ...activeRecords(store.lots, store.runs, demo) };
+}
+
 interface Step { title: string; text: string; go: (s: Store, d: State) => string; focus?: string }
 const jobOf = (s: Store, d: State) => d.job && s.runs.some(r => r.id === d.job) ? d.job : s.runs.find(r => r.status === "planned")?.id;
 export const STEPS: Step[] = [
@@ -37,7 +44,7 @@ export const STEPS: Step[] = [
   { title: "Weighed completion", go: (s, d) => { const j = jobOf(s, d); return j ? `#/job/${j}` : "#/plan"; }, focus: "weigh",
     text: "Enter the weight from the scale and any money received, choose “Good”, then press “Finish job”. Nothing counts until it is weighed." },
   { title: "Impact ledger", go: () => "#/today",
-    text: "Only weighed jobs count. Plans are striped, failed trials count as binned, and money is fixed when a job is finished. These records are simulated." },
+    text: "Only weighed jobs count. Plans are striped, failed trials and jobs with no quality result count as binned, and money is fixed when a job is finished. These records are simulated." },
   { title: "History and estimates", go: () => "#/history",
     text: "100 simulated days: floor loss by season, a stock check, and estimates tested on later days against two baselines. A real bakery's file stays on its own device." }
 ];

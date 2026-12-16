@@ -4,7 +4,11 @@
  */
 import type { Cause, CheckId, Condition, Lot, WasteType } from "./types.js";
 
-export type Draft = Partial<Pick<Lot, "product" | "type" | "kg" | "condition" | "ageDays" | "cause" | "flavour">> & { hazards: CheckId[] };
+export type Draft = Partial<Pick<Lot, "product" | "type" | "kg" | "condition" | "ageDays" | "cause" | "flavour">> & {
+  hazards: CheckId[];
+  /** Set when the note gives more than one weight. No weight is filled in then; a person must choose. */
+  quantities?: number[];
+};
 
 const has = (t: string, ...words: string[]) => words.some(w => new RegExp(`(^|[^a-z])(${w})(?=$|[^a-z])`).test(t));
 /** A hazard word counts unless the same short phrase denies it ("no mould", "phaphundi nahi"). */
@@ -16,12 +20,15 @@ function hazard(t: string, words: string): boolean {
 export function readNote(note: string): Draft {
   const t = ` ${note.toLowerCase().replace(/[’']/g, "").replace(/\s+/g, " ")} `;
   const d: Draft = { hazards: [] };
-  const q = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|kgs|kilo|kilos|kilogram|kilograms|g|gm|gms|gram|grams|maund|mann)(?![a-z])/);
-  if (q) {
+  const weights = [...new Set([...t.matchAll(/(\d+(?:[.,]\d+)?)\s*(kg|kgs|kilo|kilos|kilogram|kilograms|g|gm|gms|gram|grams|maund|mann)(?![a-z])/g)].map(q => {
     // "1,000 g" is a thousand grams; "1,5 kg" is one and a half.
     const n = Number(/^\d{1,3},\d{3}$/.test(q[1]) ? q[1].replace(",", "") : q[1].replace(",", "."));
-    d.kg = /^g/.test(q[2]) ? n / 1000 : /^(maund|mann)/.test(q[2]) ? n * 40 : n;
-  } else if (has(t, "adha kilo", "aadha kilo", "half kilo", "half a kilo")) d.kg = 0.5;
+    return /^g/.test(q[2]) ? n / 1000 : /^(maund|mann)/.test(q[2]) ? n * 40 : n;
+  }))];
+  if (weights.length === 1) d.kg = weights[0];
+  // "60 kg baked, 3 kg crumbs": never guess which weight is the lot. A person chooses.
+  else if (weights.length > 1) d.quantities = weights;
+  else if (has(t, "adha kilo", "aadha kilo", "half kilo", "half a kilo")) d.kg = 0.5;
   else if (has(t, "dedh kilo", "derh kilo")) d.kg = 1.5;
   else if (has(t, "dhai kilo")) d.kg = 2.5;
 

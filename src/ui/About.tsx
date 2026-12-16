@@ -11,7 +11,15 @@ export const AUDIT = [
   { id: "A4", area: "Planner", defect: "A blank setting removed a limit: 9 kg planned for a 1.2 kg trial.", fix: "A blank or broken limit now counts as zero.", test: "A4 planner" },
   { id: "A5", area: "Parser", defect: "The note reader read “1,000 g” as 0.001 kg.", fix: "A comma before three digits is read as thousands.", test: "A5 reader" },
   { id: "A6", area: "Parser", defect: "The history import turned 30 February into 2 March, so a day could be counted twice.", fix: "Dates must read back exactly as written.", test: "A6 import" },
-  { id: "F2–F3", area: "Estimates", defect: "Same-day humidity was presented as a forecast.", fix: "Methods are labelled advance or conditional; an advance method uses only the day before's humidity. Leakage is tested.", test: "F2 rolling|F3 advance" }
+  { id: "B1", area: "Parser", defect: "A note giving several weights (60 kg baked, 3 kg crumbs…) filled in 60 kg as the lot.", fix: "With more than one weight, none is filled in; the screen lists them and a person enters the lot's weight.", test: "B1 reader" },
+  { id: "B2", area: "Safety", defect: "Floor-contact crumbs were still allowed as animal feed.", fix: "Pilot policy: floor contact closes food, rework and feed. Compost only.", test: "B2 safety" },
+  { id: "C1", area: "Safety", defect: "A lot on hold could still be planned or sent to a job for routes its open questions did not touch.", fix: "A held lot gets no route until every check is answered.", test: "C1 hold" },
+  { id: "C2", area: "Planner", defect: "Jobs finished today freed their capacity and time again, so planning again could pass the daily limits.", fix: "Open jobs and jobs finished today both use up the day's capacity and minutes.", test: "C2 limits" },
+  { id: "C3", area: "Safety", defect: "An AI or note reading could overwrite a person's condition or age with a less cautious one.", fix: "Readings may only make condition and age more cautious.", test: "C3 AI" },
+  { id: "C4", area: "Ledger", defect: "A finished job with no quality result counted as recovered.", fix: "Only a job marked good counts; anything else counts as binned.", test: "C4 a finished job" },
+  { id: "C5", area: "Data", defect: "Simulated and real records were added together on Today and Plan when both existed.", fix: "Screens use one set only: simulated in the demo, otherwise the bakery's own.", test: "C5 simulated" },
+  { id: "C6", area: "Estimates", defect: "A method using the day's recorded baking was called an advance forecast.", fix: "Now labelled “forecast given the day's baking”; the records hold actual, not planned, baking.", test: "C6 no estimate" },
+  { id: "F2–F3", area: "Estimates", defect: "Same-day humidity was presented as a forecast.", fix: "Methods are labelled by what they need on the day; one uses only the day before's humidity. Leakage is tested.", test: "F2 rolling|F3 advance" }
 ];
 
 const CLAIMS = [

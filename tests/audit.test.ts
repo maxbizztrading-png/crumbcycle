@@ -3,9 +3,11 @@
  * Each test name starts with the defect ID used in docs/AUDIT.md. All records here are invented.
  */
 import { describe, expect, it } from "vitest";
-import { fits, pathway, moneyPerKg } from "../src/core/pathways.js";
-import { makePlan } from "../src/core/plan.js";
-import { actualMoney } from "../src/core/ledger.js";
+import { PATHWAYS, fits, pathway, moneyPerKg } from "../src/core/pathways.js";
+import { assess } from "../src/core/gate.js";
+import { addHazards, cautious } from "../src/core/ai.js";
+import { bookedMinutes, capacity, dayKey, makePlan } from "../src/core/plan.js";
+import { activeRecords, actualMoney, savedKg, totals } from "../src/core/ledger.js";
 import { readNote } from "../src/core/reader.js";
 import { EXPECTED_COLUMNS, parseHistory } from "../src/core/history.js";
 import { MODELS, holdout, rolling, skillRange, toPoints, type Point } from "../src/core/forecast.js";
@@ -108,5 +110,76 @@ describe("forecast has no future-data leakage", () => {
     const r = skillRange(a, b), point = 1 - a.reduce((s, v) => s + Math.abs(v), 0) / b.reduce((s, v) => s + Math.abs(v), 0);
     expect(r[0]).toBeLessThanOrEqual(point); expect(r[1]).toBeGreaterThanOrEqual(point);
     expect(skillRange(a, b)).toEqual(r);
+  });
+});
+
+describe("release blockers and second audit", () => {
+  it("B1 reader: a note with several weights fills in none, and asks a person", () => {
+    const d = readNote("60 kg production, 3 kg total rusk crumbs, 2.6 kg clean dry and 0.4 kg fell on floor.");
+    expect(d.kg).toBeUndefined(); expect(d.quantities).toEqual([60, 3, 2.6, 0.4]); expect(d.hazards).toContain("floor");
+    expect(readNote("10 kilo rusk crumbs, sukha").kg).toBe(10);
+    expect(readNote("5 kg rusk crumbs, 5 kg again").kg).toBe(5);
+  });
+
+  it("B2 safety: anything that touched the floor goes to compost only, never food, rework or feed", () => {
+    const floor = lot({ kg: 0.4, checks: clean({ floor: "yes" }) });
+    const g = assess(floor);
+    expect(g.status).toBe("compost"); expect(g.open).toEqual(["compost"]);
+    for (const id of ["same-rusk", "biscuit", "dessert", "feed"]) expect(fits(floor, pathway(id)!, DEFAULTS).ok).toBe(false);
+    expect(makePlan([floor], [], DEFAULTS, "food").allocations.map(a => a.pathwayId)).toEqual(["compost"]);
+  });
+
+  it("C1 hold: a lot with an unanswered check gets no route, so it can be neither planned nor sent to a job", () => {
+    const held = lot({ checks: clean({ reworked: "unsure" }) });
+    expect(assess(held).status).toBe("hold");
+    for (const p of PATHWAYS) expect(fits(held, p, DEFAULTS).ok).toBe(false);
+    expect(makePlan([held], [], DEFAULTS, "food").allocations).toHaveLength(0);
+  });
+
+  it("C2 limits: jobs finished today use up the daily capacity and time, so planning again cannot exceed them", () => {
+    const now = new Date().toISOString(), day = dayKey(now);
+    const proven = run({ id: "P", lotId: "old", pathwayId: "same-rusk", doneAt: "2026-01-01T09:00:00Z", actualKg: 1, passed: true });
+    const done = run({ id: "D", pathwayId: "same-rusk", actualKg: 1.2, plannedKg: 1.2, doneAt: now });
+    expect(capacity(pathway("same-rusk")!, DEFAULTS, [proven], day).kg).toBeCloseTo(1.2);
+    expect(capacity(pathway("same-rusk")!, DEFAULTS, [proven, done], day).kg).toBe(0);
+    expect(capacity(pathway("same-rusk")!, DEFAULTS, [proven, { ...done, doneAt: "2026-01-02T09:00:00Z" }], day).kg).toBeCloseTo(1.2);
+    // Plan, finish, plan again, three times: the day's total never goes over the limits.
+    const lots = [lot({ id: "A", kg: 30 })]; let runs: Run[] = [proven];
+    for (let round = 0; round < 3; round++) {
+      const p = makePlan(lots, runs, DEFAULTS, "food", 60, day);
+      runs = [...runs, ...p.allocations.map((a, i) => run({ id: "R" + round + "-" + i, lotId: a.lotId, pathwayId: a.pathwayId, plannedKg: a.kg, actualKg: a.kg, status: "done", passed: true, doneAt: now }))];
+    }
+    const used = (id: string) => runs.filter(r => r.pathwayId === id && r.doneAt === now).reduce((a, r) => a + (r.actualKg ?? 0), 0);
+    expect(used("same-rusk")).toBeLessThanOrEqual(1.2 + 1e-9);
+    expect(bookedMinutes(runs.filter(r => r.doneAt === now), day)).toBeLessThanOrEqual(60 + 0.5);
+  });
+
+  it("C3 AI and the note reader can make condition and age more cautious, never less", () => {
+    expect(cautious({ condition: "damp", ageDays: 5 }, { condition: "dry", ageDays: 0 })).toEqual({ condition: "damp", ageDays: 5 });
+    expect(cautious({ condition: "dry", ageDays: 0 }, { condition: "soft", ageDays: 3 })).toEqual({ condition: "soft", ageDays: 3 });
+    expect(cautious({ condition: "", ageDays: undefined }, { condition: "dry", ageDays: 1 })).toEqual({ condition: "dry", ageDays: 1 });
+    expect(addHazards(clean({ mould: "yes" }), [])).toMatchObject({ mould: "yes" });
+  });
+
+  it("C4 a finished job with no quality result is not counted as recovered", () => {
+    const r = run({ pathwayId: "dessert", passed: undefined, moneyIn: 0 });
+    expect(savedKg(r)).toBe(0);
+    const t = totals([lot({ kg: 2, binnedKg: 0 })], [r], DEFAULTS);
+    expect(t.diverted).toBe(0); expect(t.binned).toBe(2); expect(t.money).toBeLessThan(0);
+  });
+
+  it("C5 simulated and real records are never added together", () => {
+    const sim = lot({ id: "S", sample: true }), real = lot({ id: "R" });
+    const runs = [run({ id: "a", lotId: "S", sample: true }), run({ id: "b", lotId: "R" })];
+    expect(activeRecords([sim, real], runs).lots.map(l => l.id)).toEqual(["R"]);
+    expect(activeRecords([sim, real], runs).runs.map(r => r.id)).toEqual(["b"]);
+    expect(activeRecords([sim, real], runs, true).lots.map(l => l.id)).toEqual(["S"]);
+    expect(activeRecords([sim], [runs[0]]).simulated).toBe(true);
+  });
+
+  it("C6 no estimate is called an advance forecast while it uses the recorded baking of the day", () => {
+    for (const m of MODELS) expect(m.kind as string).not.toBe("advance");
+    const g = MODELS.find(m => m.id === "lagged")!;
+    expect(g.kind).toBe("given-baking"); expect(g.uses).toMatch(/recorded baking/);
   });
 });

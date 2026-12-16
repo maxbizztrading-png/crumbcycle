@@ -49,10 +49,10 @@ describe("with AI", () => {
     const r = await ideas.POST(send({ ...lot, checks: clean({ foreign: "yes" }) }));
     expect(r.status).toBe(409); expect(calls).toHaveLength(0);
   });
-  it("blocks a food idea the model returns for a floor sweeping", async () => {
-    reply = () => claude(JSON.stringify({ ideas: [idea("food"), idea("feed")] }));
+  it("blocks food and feed ideas the model returns for a floor sweeping (compost only)", async () => {
+    reply = () => claude(JSON.stringify({ ideas: [idea("food"), idea("feed"), idea("compost")] }));
     const j = await (await ideas.POST(send({ ...lot, checks: clean({ floor: "yes" }) }))).json();
-    expect(j.kept.map((i: { destination: string }) => i.destination)).toEqual(["feed"]); expect(j.blocked).toBe(1);
+    expect(j.kept.map((i: { destination: string }) => i.destination)).toEqual(["compost"]); expect(j.blocked).toBe(2);
   });
   it("works with Gemini and limits heavy use", async () => {
     vi.stubEnv("AI_PROVIDER", "gemini"); vi.stubEnv("GEMINI_API_KEY", "g");

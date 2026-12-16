@@ -54,7 +54,7 @@ note or photo ──► keyword reader, or AI if a key is set ──► draft fo
 ## What we tested
 
 - 31 automated tests. The gate test covers all 19,683 sets of answers in three crumb conditions and confirms that a worse answer never opens a use.
-- [Evaluation](eval/RESULTS.md): over 1,000 invented bakery days, the planner kept 27% more crumbs as food than filling routes by hand. Rerun it with `npm run eval`.
+- [Evaluation](eval/RESULTS.md): over 1,000 invented bakery days, the planner kept 26% more crumbs as food than filling routes by hand. Rerun it with `npm run eval`.
 - `npm run eval:ai` measures the live AI reader, including notes that try to trick it. It needs a key, and we publish no AI accuracy figure until it has been run.
 
 ## Limits

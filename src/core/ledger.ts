@@ -2,20 +2,29 @@ import type { Cause, Lot, Run, Settings } from "./types.js";
 import { moneyPerKg, pathway } from "./pathways.js";
 import { CO2E_PER_KG } from "./sources.js";
 
+/**
+ * Simulated and real records are never added together. While the demo runs, only simulated records count;
+ * otherwise a bakery's own records are used as soon as it has any.
+ */
+export function activeRecords(lots: Lot[], runs: Run[], demo = false) {
+  const simulated = demo || !lots.some(l => !l.sample);
+  return { simulated, lots: lots.filter(l => !!l.sample === simulated), runs: runs.filter(r => !!r.sample === simulated) };
+}
+
 /** Money that really happened: cash received, or flour not bought, less cost, plus disposal not paid. */
 export function actualMoney(r: Run, lot: Lot, s: Settings): number {
   const p = pathway(r.pathwayId);
   if (r.status !== "done" || !r.actualKg || !p) return 0;
   if (r.money !== undefined) return r.money;
   const m = moneyPerKg(p, s, lot.disposalPerKg);
-  // A failed job was binned after all: it costs the work and saves no disposal.
-  if (r.passed === false) return (r.moneyIn ?? 0) - r.actualKg * m.costPerKg;
+  // A failed job, or one with no quality result, saved nothing: it costs the work and avoids no disposal.
+  if (r.passed !== true) return (r.moneyIn ?? 0) - r.actualKg * m.costPerKg;
   if (p.earns === "sale") return (r.moneyIn ?? 0) + r.actualKg * (lot.disposalPerKg - m.costPerKg);
   return r.actualKg * m.likely;
 }
 
 /** Failed product is not counted as waste avoided. */
-export const savedKg = (r: Run) => (r.status === "done" && r.passed !== false ? r.actualKg ?? 0 : 0);
+export const savedKg = (r: Run) => (r.status === "done" && r.passed === true ? r.actualKg ?? 0 : 0);
 
 export function totals(lots: Lot[], runs: Run[], s: Settings) {
   const byId = new Map(lots.map(l => [l.id, l]));
@@ -24,7 +33,7 @@ export function totals(lots: Lot[], runs: Run[], s: Settings) {
   const kgTo = (d: string[]) => mine.filter(r => d.includes(pathway(r.pathwayId)?.destination ?? "")).reduce((a, r) => a + savedKg(r), 0);
   const food = kgTo(["same", "food"]), feed = kgTo(["feed"]), compost = kgTo(["compost"]);
   const diverted = food + feed + compost;
-  const failed = mine.filter(r => r.status === "done" && r.passed === false).reduce((a, r) => a + (r.actualKg ?? 0), 0);
+  const failed = mine.filter(r => r.status === "done" && r.passed !== true).reduce((a, r) => a + (r.actualKg ?? 0), 0);
   const binned = lots.reduce((a, l) => a + (l.binnedKg ?? 0), 0) + failed;
   const planned = mine.filter(r => r.status === "planned").reduce((a, r) => a + r.plannedKg, 0);
   const money = mine.reduce((a, r) => a + actualMoney(r, byId.get(r.lotId)!, s), 0);

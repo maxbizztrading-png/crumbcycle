@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { freeKg, makePlan, type Goal } from "../core/plan.js";
+import { bookedMinutes, freeKg, makePlan, type Goal } from "../core/plan.js";
+import { useActive } from "./Demo.js";
 import { assess } from "../core/gate.js";
 import { fits, moneyPerKg, pathway } from "../core/pathways.js";
 import { Choice, kg, money, ScaleBar, TYPE, type Segment } from "./bits.js";
@@ -7,7 +8,8 @@ import { newId, now, type Store } from "./store.js";
 
 const tone = (id: string): Segment["tone"] => { const d = pathway(id)!.destination; return d === "feed" ? "feed" : d === "compost" ? "compost" : "food"; };
 
-export function PlanPage({ store: s }: { store: Store }) {
+export function PlanPage({ store }: { store: Store }) {
+  const s = useActive(store);
   const [goal, setGoal] = useState<Goal>("food"), [minutes, setMinutes] = useState(s.settings.minutesPerDay);
   const plan = useMemo(() => makePlan(s.lots, s.runs, s.settings, goal, minutes), [s.lots, s.runs, s.settings, goal, minutes]);
   const c = s.settings.currency, open = s.lots.filter(l => l.binnedKg === undefined && freeKg(l, s.runs) > 0.05);
@@ -23,7 +25,7 @@ export function PlanPage({ store: s }: { store: Store }) {
     {!open.length ? <section className="empty small"><p>{jobs.length ? "Every open lot has a plan." : "No crumbs are waiting."}</p><a className="btn" href="#/record">Record crumbs</a></section> : <>
       <section className="controls">
         <div className="field"><span>What matters most today?</span><Choice<Goal> label="Goal" value={goal} onChange={setGoal} options={[["food", "Keep it as food"], ["money", "Most money"]]} /></div>
-        <label className="field"><span>Time you can spend: <b>{minutes} minutes</b></span><input type="range" min="0" max="240" step="5" value={minutes} onChange={e => setMinutes(Number(e.target.value))} /></label>
+        <label className="field"><span>Time you can spend today: <b>{minutes} minutes</b>{bookedMinutes(s.runs) >= 1 && <small> ({Math.round(bookedMinutes(s.runs))} already taken by open jobs and jobs finished today)</small>}</span><input type="range" min="0" max="240" step="5" value={minutes} onChange={e => setMinutes(Number(e.target.value))} /></label>
       </section>
       {held.length > 0 && <div className="msg bad">{held.length === 1 ? "One lot is" : `${held.length} lots are`} held until a person finishes the checks: {held.map((l, i) => <span key={l.id}>{i > 0 && ", "}<a href={`#/lot/${l.id}`}>{kg(l.kg)} {TYPE[l.type].toLowerCase()}</a></span>)}.</div>}
       <section className="plan" id="plan">

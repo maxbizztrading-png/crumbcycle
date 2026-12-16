@@ -22,8 +22,8 @@ False alarms: 0. Values filled in that the note did not state: 0.
 
 | | By hand | Planner | Difference |
 |---|---|---|---|
-| Estimated gain, "most money" goal | Rs 1781 a day | Rs 2048 a day | +15.0% |
-| Crumbs kept as food, "food first" goal | 7.13 kg a day | 9.07 kg a day | +27.1% |
+| Estimated gain, "most money" goal | Rs 1654 a day | Rs 1923 a day | +16.3% |
+| Crumbs kept as food, "food first" goal | 7.19 kg a day | 9.07 kg a day | +26.1% |
 
 Days where the planner earned clearly less than by hand (over 3%, after rounding to 0.1 kg): 0.
 

@@ -4,20 +4,20 @@ import { totals } from "../core/ledger.js";
 import { pathway } from "../core/pathways.js";
 import { Bars, CAUSE, ScaleBar, TYPE, kg, money } from "./bits.js";
 import type { Store } from "./store.js";
-import { DemoCard } from "./Demo.js";
+import { DemoCard, useActive } from "./Demo.js";
 
-export function Today({ store: s }: { store: Store }) {
+export function Today({ store }: { store: Store }) {
+  const s = useActive(store);
   const t = totals(s.lots, s.runs, s.settings), c = s.settings.currency;
   const open = s.lots.filter(l => l.binnedKg === undefined && freeKg(l, s.runs) > 0.05);
   const jobs = s.runs.filter(r => r.status === "planned");
   if (!s.lots.length) return (
-    <><DemoCard store={s} /><section className="empty"><h1>Weigh your first crumbs</h1>
+    <><section className="empty"><h1>Weigh your first crumbs</h1>
       <p>Put today's crumbs on the scale and record them. CrumbCycle checks whether they are safe to reuse, then shows where each kilo should go.</p>
-      <a className="btn" href="#/record">Record crumbs</a> <button className="btn quiet" onClick={s.loadSample}>Show the simulated bakery</button></section></>
+      <a className="btn" href="#/record">Record crumbs</a> <button className="btn quiet" onClick={s.loadSample}>Show the simulated bakery</button></section><DemoCard store={store} /></>
   );
   const top = t.causes[0];
   return <>
-    <DemoCard store={s} />
     <section className="hero">
       <p className="lead">{s.settings.bakery}</p>
       <h1><b>{kg(t.diverted)}</b> of {kg(t.recorded)} kept out of the bin</h1>
@@ -26,6 +26,8 @@ export function Today({ store: s }: { store: Store }) {
         { label: "Food", kg: t.food, tone: "food" }, { label: "Animal feed", kg: t.feed, tone: "feed" }, { label: "Compost", kg: t.compost, tone: "compost" },
         { label: "Binned", kg: t.binned, tone: "bin" }, { label: "Planned", kg: t.planned, tone: "food", planned: true }, { label: "Waiting", kg: t.open, tone: "open" }]} />
     </section>
+
+    <DemoCard store={store} />
 
     <section className="next">
       {jobs.length > 0 && <a className="action" href="#/plan"><b>{jobs.length} {jobs.length === 1 ? "job" : "jobs"} to finish</b><span>Weigh the result to count it</span></a>}

@@ -37,8 +37,8 @@ export const CHECKS: Record<CheckId, Rule & { question: string }> = {
     why: "Pests carry disease. Not for people or animals."
   },
   floor: {
-    id: "floor", question: "Did it touch the floor?", closes: ["same", "food"],
-    why: "Floor sweepings are never food."
+    id: "floor", question: "Did it touch the floor?", closes: ["same", "food", "feed"],
+    why: "Pilot policy: anything that touched the floor goes to compost only. Not for people, not back into dough, not for animals."
   },
   returned: {
     id: "returned", question: "Did it come back from a shop or customer?", closes: ["same", "food"],

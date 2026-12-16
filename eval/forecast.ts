@@ -33,7 +33,7 @@ const out: string[] = [
   "## Method",
   "",
   "- Two baselines: the **historical average** of the training days, and a **production-adjusted baseline** (average crumb rate × the day's baking).",
-  "- **Advance forecast:** baking × a rate that depends on the humidity recorded the day before (least squares). Uses nothing measured on the day.",
+  "- **Forecast given the day's baking:** baking × a rate that depends on the humidity recorded the day before (least squares). Uses the day's recorded baking, because the file holds actual, not planned, baking; it is an advance forecast only if baking is planned the evening before.",
   "- **Conditional estimate:** the same, with the humidity measured on the day. A look back, not a forecast.",
   "- **Time split:** the first 70% of days train, the last 30% test. No test day is seen in training.",
   "- **Rolling origin:** from day 29 on, each day is predicted from all earlier days only.",

@@ -4,9 +4,9 @@
  * Rules that keep it honest:
  * - Always split by time. A model is fitted on earlier days only and scored on later days it never saw.
  * - Always compare with two baselines: the plain historical average, and the average crumb rate × the day's baking.
- * - Say what each method needs on the day. "advance" methods use only what is known the evening before
- *   (planned baking and the last recorded humidity). "conditional" methods also use the same day's measured
- *   humidity, so they are retrospective estimates, not forecasts.
+ * - Say what each method needs on the day. No method here is a true advance forecast: the records hold the baking
+ *   actually done, not a plan, so every method that uses baking is conditional on it. "given-baking" methods add
+ *   only the humidity known the day before; "conditional" methods also use the day's own humidity.
  * - Report a 95% range for every skill figure. Associations only: nothing here shows cause.
  */
 import type { DayRecord } from "./history.js";
@@ -18,7 +18,11 @@ export interface Point {
   lastHumidityPct: number;
   y: number;
 }
-export type Kind = "baseline" | "advance" | "conditional";
+/**
+ * baseline: a yardstick. given-baking: adds only humidity known the day before, but uses the day's RECORDED
+ * baking, because the records hold baking actually done, not a plan. conditional: also uses the day's own humidity.
+ */
+export type Kind = "baseline" | "given-baking" | "conditional";
 export interface Model { id: string; name: string; kind: Kind; uses: string; fit: (train: Point[]) => (p: Point) => number }
 
 const mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
@@ -64,7 +68,7 @@ function humidityFit(train: Point[], h: (p: Point) => number) {
 export const MODELS: Model[] = [
   { id: "average", name: "Historical average", kind: "baseline", uses: "Nothing about the day", fit: train => { const m = mean(train.map(p => p.y)); return () => m; } },
   { id: "rate", name: "Production-adjusted baseline", kind: "baseline", uses: "The day's baking", fit: train => { const r = rateOf(train); return p => r * p.productionKg; } },
-  { id: "lagged", name: "Baking and yesterday's humidity", kind: "advance", uses: "The day's baking and the last humidity recorded before it", fit: train => humidityFit(train, p => p.lastHumidityPct) },
+  { id: "lagged", name: "Baking and yesterday's humidity", kind: "given-baking", uses: "The day's recorded baking and the last humidity recorded before it", fit: train => humidityFit(train, p => p.lastHumidityPct) },
   { id: "humidity", name: "Baking and the same day's humidity", kind: "conditional", uses: "The day's baking and humidity measured on the day", fit: train => humidityFit(train, p => p.humidityPct) }
 ];
 

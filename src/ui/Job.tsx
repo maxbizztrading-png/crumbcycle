@@ -32,8 +32,8 @@ export function JobPage({ store: s, id }: { store: Store; id: string }) {
       <p><b>Safety:</b> {p.safety.join(" ")}</p>
       {p.id === "same-rusk" && r.status === "planned" && <p>At {s.settings.ruskPct}% of the flour, this goes into a batch that uses {kg(r.plannedKg / (s.settings.ruskPct / 100))} of flour.</p>}
     </section>
-    {r.status === "done" ? <section className={`verdict ${r.passed === false ? "v-bin" : "v-food"}`}><h2>{r.passed === false ? "Recorded as failed" : "Done and weighed"}</h2>
-      <p>{kg(r.actualKg!)} on {day(r.doneAt!)}{r.worker ? `, by ${r.worker}` : ""}. {r.passed === false ? `Not counted as waste saved. Cost ${money(-actualMoney(r, lot, s.settings), c)}.` : `Gained ${money(actualMoney(r, lot, s.settings), c)} against binning it.`}</p><a className="btn small quiet" href="#/today">See the total</a></section>
+    {r.status === "done" ? <section className={`verdict ${r.passed !== true ? "v-bin" : "v-food"}`}><h2>{r.passed !== true ? "Recorded as failed" : "Done and weighed"}</h2>
+      <p>{kg(r.actualKg!)} on {day(r.doneAt!)}{r.worker ? `, by ${r.worker}` : ""}. {r.passed !== true ? `Not counted as waste saved. Cost ${money(-actualMoney(r, lot, s.settings), c)}.` : `Gained ${money(actualMoney(r, lot, s.settings), c)} against binning it.`}</p><a className="btn small quiet" href="#/today">See the total</a></section>
     : r.status === "skipped" ? <section className="verdict v-hold"><h2>Skipped</h2><p>The crumbs went back to waiting.</p></section>
     : !safe.ok ? <section className="verdict v-bin"><h2>Stop this job</h2><p>{safe.reason}</p><button className="btn small" onClick={() => s.saveRuns([{ ...r, status: "skipped" }])}>Cancel the job</button></section>
     : <form className="panel noprint" id="weigh" onSubmit={finish} noValidate><h2>Weigh it to finish</h2><p>Nothing is counted until you fill this in.</p>

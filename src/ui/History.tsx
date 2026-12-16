@@ -23,7 +23,7 @@ const dateText = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("e
 const pct = (v: number, digits = 1) => `${v.toFixed(digits)}%`;
 const EVIDENCE = { studied: 0, practice: 1, idea: 2 } as const;
 const COLOR = { usable: "#1f8a5e", floor: "#c2410c", model: "#6b5fb5", actual: "#1c2a23" };
-const KIND: Record<Kind, string> = { baseline: "Baseline", advance: "Advance forecast", conditional: "Conditional estimate" };
+const KIND: Record<Kind, string> = { baseline: "Baseline", "given-baking": "Forecast given the day's baking", conditional: "Conditional estimate" };
 
 interface Report { file: string; rowsRead: number; kept: number; added: number; replaced: number; unchanged: number; duplicates: string[]; issues: Issue[] }
 
@@ -243,7 +243,7 @@ function Forecast({ days }: { days: DayRecord[] }) {
     <p>Each method is fitted on earlier days only and scored on later days it never saw. It has to beat two baselines: the plain <b>historical average</b>, and a <b>production-adjusted baseline</b> (the average crumb rate × that day's baking).</p>
     <Choice label="What to estimate" value={target} onChange={setTarget} options={[["totalCrumbsKg", "Total crumbs"], ["floorKg", "Floor waste"]]} />
     <p>Fitted on {dateText(r.holdout.train.from)} to {dateText(r.holdout.train.to)} ({r.holdout.train.days} days), tested on {dateText(r.holdout.test.from)} to {dateText(r.holdout.test.to)} ({r.holdout.test.days} days).
-      {" "}The <b>advance forecast</b>, which uses only the humidity recorded the day before, missed by {adv.mae.toFixed(3)} kg a day: {pct(100 * adv.skill, 0)} closer than the historical average (95% range {range(adv.skillRange)}) and {pct(100 * adv.skillVsRate, 0)} closer than the production-adjusted baseline ({range(adv.skillVsRateRange)}).
+      {" "}The <b>forecast given the day's baking</b>, which adds only the humidity recorded the day before, missed by {adv.mae.toFixed(3)} kg a day: {pct(100 * adv.skill, 0)} closer than the historical average (95% range {range(adv.skillRange)}) and {pct(100 * adv.skillVsRate, 0)} closer than the production-adjusted baseline ({range(adv.skillVsRateRange)}).
       {" "}The <b>conditional estimate</b>, which uses humidity measured on the day itself, missed by {cond.mae.toFixed(3)} kg. It is a look back, not a forecast.</p>
     <ForecastChart series={r.holdout.series} />
     <div className="table"><table><thead><tr><th>Method</th><th>Kind</th><th className="n">Average miss, test days</th><th className="n">Closer than the historical average</th><th className="n">Closer than the production-adjusted baseline</th><th className="n">Average miss, day by day</th></tr></thead>
@@ -254,7 +254,7 @@ function Forecast({ days }: { days: DayRecord[] }) {
     <details><summary>Method, limits and uncertainty</summary><ul className="prose">
       <li><b>Time split:</b> the first 70% of days fit each method; the last 30% test it. <b>Day by day:</b> from {dateText(r.rolling.firstTestDate)}, each of {r.rolling.days} days is predicted from all days before it.</li>
       <li><b>95% ranges</b> come from a block bootstrap of the test days (blocks of 5 days, 2,000 draws), because neighbouring days are alike. A range that crosses 0% means no clear difference.</li>
-      <li><b>Advance forecasts</b> assume the bakery knows tomorrow's baking the evening before. <b>Conditional estimates</b> use the same day's measured humidity, so they show how well the records can be explained after the fact, not what could be known in advance.</li>
+      <li><b>No method here is a true advance forecast.</b> The records hold the baking actually done, not a plan made the evening before, so every method that uses baking is conditional on it. It becomes an advance forecast only if the bakery fixes its baking plan the evening before and bakes to plan. <b>Conditional estimates</b> use the same day's measured humidity, so they show how well the records can be explained after the fact, not what could be known in advance.</li>
       <li><b>Association, not cause.</b> Humid days lining up with more crumbs does not prove humidity makes crumbs; season, staff and products change together.</li>
       <li><b>Limits:</b> one bakery, about 100 days, and the test days fall in a single season. A very close fit can also mean the records were filled in from a formula rather than weighed. An estimate saves nothing by itself.</li>
     </ul></details>
@@ -265,7 +265,7 @@ type Row = { date: string; actual: number } & Record<string, number | string>;
 function ForecastChart({ series }: { series: Row[] }) {
   const [hi, setHi] = useState<number | null>(null);
   const W = 760, H = 230, L = 40, T = 24, B = 24, n = series.length;
-  const lines = [{ id: "actual", name: "Recorded", color: COLOR.actual, dash: "" }, { id: "lagged", name: "Advance forecast", color: COLOR.model, dash: "" }, { id: "rate", name: "Production-adjusted baseline", color: COLOR.usable, dash: "2 4" }, { id: "average", name: "Historical average", color: COLOR.floor, dash: "6 5" }];
+  const lines = [{ id: "actual", name: "Recorded", color: COLOR.actual, dash: "" }, { id: "lagged", name: "Forecast given the day's baking", color: COLOR.model, dash: "" }, { id: "rate", name: "Production-adjusted baseline", color: COLOR.usable, dash: "2 4" }, { id: "average", name: "Historical average", color: COLOR.floor, dash: "6 5" }];
   const max = Math.max(...series.flatMap(r => lines.map(l => Number(r[l.id])))) * 1.1;
   const x = (i: number) => L + ((W - L - 8) * i) / Math.max(1, n - 1), y = (v: number) => T + (H - T - B) * (1 - v / max);
   const d = hi === null ? null : series[hi];
