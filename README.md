@@ -53,7 +53,7 @@ note or photo ──► keyword reader, or AI if a key is set ──► draft fo
 
 ## What we tested
 
-- 31 automated tests. The gate test covers all 19,683 sets of answers in three crumb conditions and confirms that a worse answer never opens a use.
+- 75 automated tests, run on every build; the build stops if any fails, and the live [How it is built](https://crumbcycle-omega.vercel.app/#/about) page shows the results of the build being served. The gate test covers all 19,683 sets of answers in three crumb conditions and confirms that a worse answer never opens a use.
 - [Evaluation](eval/RESULTS.md): over 1,000 invented bakery days, the planner kept 26% more crumbs as food than filling routes by hand. Rerun it with `npm run eval`.
 - `npm run eval:ai` measures the live AI reader, including notes that try to trick it. It needs a key, and we publish no AI accuracy figure until it has been run.
 
