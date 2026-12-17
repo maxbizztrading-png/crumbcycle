@@ -22,6 +22,8 @@ export const AUDIT = [
   { id: "C4", area: "Ledger", defect: "A finished job with no quality result counted as recovered.", fix: "Only a job marked good counts; anything else counts as binned.", test: "C4 a finished job" },
   { id: "C5", area: "Data", defect: "Simulated and real records were added together on Today and Plan when both existed.", fix: "Screens use one set only: simulated in the demo, otherwise the bakery's own.", test: "C5 simulated" },
   { id: "C6", area: "Estimates", defect: "A method using the day's recorded baking was called an advance forecast.", fix: "Now labelled “forecast given the day's baking”; the records hold actual, not planned, baking.", test: "C6 no estimate" },
+  { id: "G1", area: "Pilot", defect: "Net benefit over feed left out failed trials, so their costs and the feed income their crumbs gave up were never subtracted.", fix: "Failed trials on crumbs that could have gone to feed now count against the plan; they are still never recovery.", test: "G1 pilot" },
+  { id: "G2", area: "Layout", defect: "On Today, the judge demo card's label was drawn under its heading.", fix: "The label keeps its own space inside the card; other pages are unchanged.", test: "G2 layout" },
   { id: "F2–F3", area: "Estimates", defect: "Same-day humidity was presented as a forecast.", fix: "Methods are labelled by what they need on the day; one uses only the day before's humidity. Leakage is tested.", test: "F2 rolling|F3 advance" }
 ];
 

@@ -96,16 +96,17 @@ export function PilotEvidence({ store: s, simulated, ownerDays }: { store: Store
     {said && <p role="status">{said}</p>}
 
     <h3>Weighed recovery through CrumbCycle</h3>
-    {rec.jobs === 0 ? <p>No weighed and approved jobs yet. <Tag k="pending" />{rec.pendingJobs > 0 && <> {rec.pendingJobs} {rec.pendingJobs === 1 ? "job is" : "jobs are"} planned and not yet weighed.</>}</p> : <>
+    {rec.jobs === 0 ? <p>No weighed and approved jobs yet. <Tag k="pending" />{rec.pendingJobs > 0 && <> {rec.pendingJobs} {rec.pendingJobs === 1 ? "job is" : "jobs are"} planned and not yet weighed.</>}{rec.failedJobs > 0 && <> {rec.failedJobs} failed {rec.failedJobs === 1 ? "trial" : "trials"} so far ({money(rec.failedMoney, c)}), counted against any later benefit.</>}</p> : <>
       <dl className="facts">
         <dt>Kept out of the bin, weighed and good</dt><dd>{kg(rec.kg)} in {rec.jobs} {rec.jobs === 1 ? "job" : "jobs"} <Tag k={mk} /></dd>
         <dt>Money from those jobs</dt><dd>{money(rec.money, c)} <Tag k={mk} /></dd>
-        <dt>Same kilos sold as feed</dt><dd>{rec.comparedKg > 0 ? <>{money(rec.feedMoney, c)} for {kg(rec.comparedKg)} <Tag k="estimate" /></> : <>No lot that could also go to feed <Tag k="pending" /></>}</dd>
-        <dt>Net benefit over feed</dt><dd>{rec.comparedKg > 0 ? <><b>{money(rec.netOverFeed, c)}</b> <Tag k="estimate" /></> : <>— <Tag k="pending" /></>}</dd>
+        {rec.failedJobs > 0 && <><dt>Failed trials, counted against the plan</dt><dd>{rec.failedJobs} failed or without a quality result, {kg(rec.failedKg)}: {money(rec.failedMoney, c)} from those jobs <Tag k={mk} />{rec.failedComparedKg > 0 && <>, and the feed income their {kg(rec.failedComparedKg)} would have earned</>}</dd></>}
+        <dt>Same kilos sold as feed</dt><dd>{rec.comparedKg + rec.failedComparedKg > 0 ? <>{money(rec.feedMoney, c)} for {kg(rec.comparedKg + rec.failedComparedKg)}{rec.failedComparedKg > 0 && <>, failed trials included</>} <Tag k="estimate" /></> : <>No lot that could also go to feed <Tag k="pending" /></>}</dd>
+        <dt>Net benefit over feed</dt><dd>{rec.comparedKg + rec.failedComparedKg > 0 ? <><b>{money(rec.netOverFeed, c)}</b> <Tag k="estimate" /></> : <>— <Tag k="pending" /></>}</dd>
         {rec.notComparableKg > 0 && <><dt>Not compared with feed</dt><dd>{kg(rec.notComparableKg)} could never have gone to feed (for example floor contact), so they are left out of the comparison.</dd></>}
-        {(rec.failedJobs > 0 || rec.pendingJobs > 0) && <><dt>Not counted</dt><dd>{rec.failedJobs} failed or without a quality result, {rec.pendingJobs} planned and not yet weighed.</dd></>}
+        {rec.pendingJobs > 0 && <><dt>Not counted yet</dt><dd>{rec.pendingJobs} planned and not yet weighed.</dd></>}
       </dl>
-      <p className="fine">The feed figure uses the feed price in My bakery ({c} {(settings.prices.feed?.likely ?? 0).toLocaleString("en")} a kg when set) and the same labour and disposal costs. It is an estimate of what the bakery would have earned, not a record.</p>
+      <p className="fine">The feed figure uses the feed price in My bakery ({c} {(settings.prices.feed?.likely ?? 0).toLocaleString("en")} a kg when set) and the same labour and disposal costs. Net benefit is money from good jobs, plus the result of failed trials, minus what all those kilos would have earned as feed. It is an estimate of what the bakery would have earned, not a record.</p>
     </>}
 
     <h3>What this does not show</h3>

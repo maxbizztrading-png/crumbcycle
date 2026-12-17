@@ -77,27 +77,42 @@ export interface Recovery {
   comparedKg: number; comparedMoney: number; feedMoney: number; netOverFeed: number;
   /** Weighed and good, but the lot could never have gone to feed (for example floor contact). */
   notComparableKg: number;
-  failedJobs: number; pendingJobs: number;
+  /** Done but failed, or with no quality result. They are never recovery, but they count against the plan. */
+  failedJobs: number; failedKg: number;
+  /** Failed jobs whose crumbs could have been sold as feed: their money (usually a cost) and kilos enter the comparison. */
+  failedComparedKg: number; failedMoney: number;
+  pendingJobs: number;
 }
 
 /**
  * Weighed CrumbCycle outcomes only. A job counts as recovered only when it was weighed and marked good.
  * The feed baseline is an estimate: the same kilos at the feed price in the settings, with the same costs.
+ * A failed trial on crumbs that could have gone to feed counts against the plan twice over: its own costs,
+ * and the feed income those crumbs would have earned. A failed job with no weight is charged its planned kilos.
  */
 export function recovery(lots: Lot[], runs: Run[], s: Settings): Recovery {
   const feed = pathway("feed")!;
-  const out: Recovery = { jobs: 0, kg: 0, money: 0, comparedKg: 0, comparedMoney: 0, feedMoney: 0, netOverFeed: 0, notComparableKg: 0, failedJobs: 0, pendingJobs: 0 };
+  const out: Recovery = { jobs: 0, kg: 0, money: 0, comparedKg: 0, comparedMoney: 0, feedMoney: 0, netOverFeed: 0, notComparableKg: 0, failedJobs: 0, failedKg: 0, failedComparedKg: 0, failedMoney: 0, pendingJobs: 0 };
   for (const r of runs) {
     if (r.status === "planned") { out.pendingJobs++; continue; }
     if (r.status !== "done") continue;
-    if (r.passed !== true) { out.failedJobs++; continue; }
-    const lot = lots.find(l => l.id === r.lotId); if (!lot) continue;
+    const lot = lots.find(l => l.id === r.lotId);
+    if (r.passed !== true) {
+      out.failedJobs++;
+      const used = r.actualKg ?? r.plannedKg; out.failedKg += used;
+      if (lot && fits(lot, feed, s).ok) {
+        out.failedComparedKg += used; out.failedMoney += actualMoney(r, lot, s);
+        out.feedMoney += used * moneyPerKg(feed, s, lot.disposalPerKg).likely;
+      }
+      continue;
+    }
+    if (!lot) continue;
     const kg = r.actualKg ?? 0, got = actualMoney(r, lot, s);
     out.jobs++; out.kg += kg; out.money += got;
     if (fits(lot, feed, s).ok) { out.comparedKg += kg; out.comparedMoney += got; out.feedMoney += kg * moneyPerKg(feed, s, lot.disposalPerKg).likely; }
     else out.notComparableKg += kg;
   }
-  out.netOverFeed = out.comparedMoney - out.feedMoney;
+  out.netOverFeed = out.comparedMoney + out.failedMoney - out.feedMoney;
   return out;
 }
 

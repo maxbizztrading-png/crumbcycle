@@ -1,14 +1,16 @@
 /**
- * Regression tests for the final release audit (D1, D2, E1) and the pilot evidence rules (P1–P4).
+ * Regression tests for the final release audit (D1, D2, E1) and the pilot evidence rules (P1–P4) and the post-freeze fixes (G1, G2).
  * Each test name starts with the ID used in docs/AUDIT.md. All records here are invented.
  */
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { activeSettings, firstVisit, fromStored, ownBakery, saveSettingsTo, showsSimulated, withSample, type Data } from "../src/core/workspace.js";
-import { activeRecords, toCsv } from "../src/core/ledger.js";
+import { activeRecords, actualMoney, toCsv } from "../src/core/ledger.js";
 import { checkIntervention, checkMeasurement, recovery, simulatedPilot, summarise, type Measurement } from "../src/core/pilot.js";
 import { makePlan } from "../src/core/plan.js";
 import { assess, CHECK_IDS } from "../src/core/gate.js";
-import { fits, pathway } from "../src/core/pathways.js";
+import { fits, moneyPerKg, pathway } from "../src/core/pathways.js";
 import type { Allergen, Answer, Condition } from "../src/core/types.js";
 import { DEFAULTS, clean } from "../src/core/sample.js";
 import type { Lot, Run, Settings } from "../src/core/types.js";
@@ -98,8 +100,34 @@ describe("release audit", () => {
     const r = recovery(lots, runs, own);
     expect(r.jobs).toBe(2); expect(r.kg).toBe(3); expect(r.failedJobs).toBe(2); expect(r.pendingJobs).toBe(1);
     expect(r.comparedKg).toBe(2); expect(r.notComparableKg).toBe(1);
-    expect(r.netOverFeed).toBeCloseTo(r.comparedMoney - r.feedMoney);
+    expect(r.netOverFeed).toBeCloseTo(r.comparedMoney + r.failedMoney - r.feedMoney);
     expect(recovery(lots, [], own).jobs).toBe(0);
+  });
+
+  it("G1 pilot: a failed trial counts against the plan, with its costs and the feed income its crumbs gave up", () => {
+    const feedLikely = moneyPerKg(pathway("feed")!, own, 5).likely;
+    const good = run({ id: "1", lotId: "A", actualKg: 2 }), failed = run({ id: "2", lotId: "A", actualKg: 1, passed: false, pathwayId: "biscuit" });
+    const lots = [lot({ id: "A" }), lot({ id: "F", checks: clean({ floor: "yes" }) })];
+    const failedFloor = run({ id: "3", lotId: "F", pathwayId: "compost", actualKg: 1, passed: false });
+    const r = recovery(lots, [good, failed, failedFloor], own);
+    const goodMoney = actualMoney(good, lots[0], own), failedMoney = actualMoney(failed, lots[0], own);
+    expect(failedMoney).toBeLessThan(0);
+    // Only the feed-eligible failure is compared: feed was never an option for floor-contact crumbs.
+    expect(r.failedJobs).toBe(2); expect(r.failedComparedKg).toBe(1); expect(r.failedMoney).toBeCloseTo(failedMoney);
+    expect(r.feedMoney).toBeCloseTo(3 * feedLikely);
+    expect(r.netOverFeed).toBeCloseTo(goodMoney + failedMoney - 3 * feedLikely);
+    // Recovery itself still counts only the good job.
+    expect(r.jobs).toBe(1); expect(r.kg).toBe(2);
+  });
+
+  it("G2 layout: the judge demo card's label is not pulled under its heading", () => {
+    const css = readFileSync(join(__dirname, "../src/ui/style.css"), "utf8");
+    const margin = (sel: string) => { const m = css.match(new RegExp(`(^|\\n|\\})\\s*${sel.replace(/\./g, "\\.")}\\s*\\{([^}]*)\\}`)); const v = m?.[2].match(/margin-bottom:\s*(-?[\d.]+)px/); return v ? Number(v[1]) : null; };
+    // Elsewhere the label sits above a grid gap, which its negative margin tightens.
+    expect(margin(".crumbline")).toBeLessThan(0);
+    // In the demo card it sits in a plain block, so the margin there must not be negative.
+    expect(margin(".democard .crumbline")).not.toBeNull();
+    expect(margin(".democard .crumbline")!).toBeGreaterThanOrEqual(0);
   });
 
   it("P4 pilot: the simulated pilot is labelled simulated and repeatable", () => {

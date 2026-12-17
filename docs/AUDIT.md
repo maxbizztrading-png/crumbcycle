@@ -2,16 +2,17 @@
 
 Every defect found in the two independent audits, how to reproduce it, the fix, the test that guards it, and the result.
 
-- Tests live in [`tests/audit.test.ts`](../tests/audit.test.ts) (A, F, B, C) and [`tests/release.test.ts`](../tests/release.test.ts) (D, E, P). The B2 change also updated one test in `tests/api.test.ts`.
+- Tests live in [`tests/audit.test.ts`](../tests/audit.test.ts) (A, F, B, C) and [`tests/release.test.ts`](../tests/release.test.ts) (D, E, P, G). The B2 change also updated one test in `tests/api.test.ts`.
 - Run them with `npx vitest run tests/audit.test.ts tests/release.test.ts`.
 - Every fixture is invented. No bakery's records are used in any test.
 - **Old-code check:** each test was also run against the release before its fix. Each fails there and passes now. That shows the test really catches the defect.
   - A1–A6 and F2–F3 fail on `bf9b788`.
   - B1, B2 and C1–C6 fail on `8176555`.
   - D1 and D2 were reproduced in the browser on `1d16266` before the fix (below). Their tests use the new workspace module, so they cannot run on the old code.
+  - G1 and G2 fail on `d6b7127`.
   - F1, F4 and F5 are guards for properties that were already correct.
 
-**Feature freeze:** after these corrections, no new features are added before judging. Only fixes to defects in this file are allowed. The single exception, approved for the final release, is the Pilot Evidence section (P1–P4).
+**Feature freeze:** after these corrections, no new features are added before judging. Only fixes to defects in this file are allowed. The single exception, approved for the final release, is the Pilot Evidence section (P1–P4). After the freeze of `d6b7127`, the owner approved two defect fixes, G1 and G2 (below).
 
 ## Final release audit (independent test of production commit 0ff219e)
 
@@ -66,7 +67,7 @@ A section at the end of *History*:
 |---|---|---|
 | P1 | A period without measurements stays **pending**. Nothing is filled in, and no change is reported | `P1 pilot` |
 | P2 | Floor loss is normalised per 100 kg baked. Impossible dates, future days and floor loss above baking are refused | `P2 pilot` |
-| P3 | Only weighed jobs marked good count. Failed jobs, jobs with no result and planned jobs do not. Only lots that could legally go to feed are compared with feed | `P3 pilot` |
+| P3 | Only weighed jobs marked good count as recovery. Failed jobs, jobs with no result and planned jobs do not (since G1, failed jobs still count against the plan in the feed comparison). Only lots that could legally go to feed are compared with feed | `P3 pilot` |
 | P4 | The demo's pilot is generated, labelled simulated, and the same on every visit | `P4 pilot` |
 
 - **Privacy:** the bakery's measurements stay in this browser, under a separate key. They are not synced, not in the CSV and not in Git.
@@ -122,6 +123,21 @@ A section at the end of *History*:
 | F4 | Estimates | Guard: every method is labelled, and both baselines are present | — | `F4 every method` |
 | F5 | Estimates | Guard: the bootstrap range contains the point estimate and is repeatable | — | `F5 uncertainty` |
 
+## Post-freeze fixes (approved by the owner, found on production commit d6b7127)
+
+### G1 · Pilot evidence · Failed trials were left out of the net benefit over feed
+
+- **Defect:** *Net benefit over feed* compared only the jobs marked good with feed. A failed trial was listed as "Not counted", so its labour and packing, and the feed income its crumbs would have earned, were never subtracted. The figure overstated the benefit whenever a trial failed.
+- **Reproduce on `d6b7127`:** the simulated demo shows "Not counted: 2 failed or without a quality result", and the net benefit ignores them.
+- **Fix:** for a failed job (or one with no quality result) on crumbs that could have gone to feed, the comparison adds that job's money, usually a cost, and adds those kilos to the feed baseline. A failed job with no weight is charged its planned kilos. Failed jobs still never count as recovery.
+- **Test:** `G1 pilot: a failed trial counts against the plan` (release.test.ts).
+
+### G2 · Layout · The judge demo card's label overlapped its heading
+
+- **Defect:** on *Today*, "For judges · about 90 seconds" was drawn under "See CrumbCycle work, start to finish". The label's negative bottom margin works above a grid gap elsewhere, but here it sits in a plain block.
+- **Fix:** inside the demo card, the label keeps a small positive margin. Other pages are unchanged.
+- **Test:** `G2 layout` (release.test.ts), which checks the style sheet, plus a browser check at desktop and phone widths.
+
 ## Effect on the benchmark
 
 Closing feed for floor-contact crumbs and counting finished jobs against daily limits changed the 1,000-day invented benchmark ([`eval/RESULTS.md`](../eval/RESULTS.md)):
@@ -131,7 +147,7 @@ Closing feed for floor-contact crumbs and counting finished jobs against daily l
 
 ## Full suite and build
 
-- `npx vitest run`: **all tests pass** (73 at the final release; see the transparency page for the count of the build being served).
+- `npx vitest run`: **all tests pass** (75 since G1 and G2; see the transparency page for the count of the build being served).
 - `npm run build`: type check, test report, then the production bundle.
   - The build fails if any test fails, so a defect cannot reach the public site.
   - The site's *How it is built* page (`#/about`) shows the test results of the exact build being served.
