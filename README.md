@@ -5,7 +5,7 @@
 Built for [Arbiter Hacks V1](https://arbiter-hacks-v1.devpost.com/), Theme Track: Rethinking Waste.
 
 - Live app: https://crumbcycle-omega.vercel.app
-- Video: _add your YouTube link_
+- Video (2:58): https://youtu.be/gC8fJdaQOsQ
 
 ![Today screen](docs/today.png)
 
