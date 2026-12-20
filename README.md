@@ -11,7 +11,7 @@ Built for [Arbiter Hacks V1](https://arbiter-hacks-v1.devpost.com/), Theme Track
 
 ## The waste problem
 
-A rusk bakery slices and packs all day, and every slice drops crumbs. They are clean, dry and already paid for, yet a small bakery has no quick way to answer three questions: is this lot safe, where should each kilo go, and did it really work? So the sack goes in the bin.
+A rusk bakery slices and packs all day, and every slice drops crumbs. They are clean, dry and already paid for, yet a small bakery has no quick way to answer three questions: is this lot safe, where should each kilo go, and did it really work? The bakery that inspired this already sells its clean crumbs as animal feed, so the real losses are crumbs that fall on the floor, and clean crumbs that could safely earn more.
 
 **How we measure success:** kilos weighed into a finished use, divided by kilos recorded. Plans and failed trials never count. A pilot would compare weeks 3 and 4 with weeks 1 and 2 in the same bakery.
 
